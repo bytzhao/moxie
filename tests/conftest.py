@@ -23,6 +23,7 @@ def scratch_s_maker(toy_vocab_dict):
     with s_maker() as session:
         seed_hsk_vocab(session, toy_vocab_dict)
         seed_user(session, "Stephen Dedalus", "sdedalus@gmail.com")
+        session.commit()
 
     # TODO: yield engine (or return)
     yield s_maker

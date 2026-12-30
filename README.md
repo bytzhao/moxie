@@ -100,7 +100,7 @@ pytest                      # run the test suite
 ruff check . && ruff format --check .
 ```
 
-Run `python -m data.seed` only once per database: re-running it duplicates the vocabulary table. If you delete the database and re-seed, restart the server, since it caches vocabulary IDs in memory.
+`python -m data.seed` only fills an empty database. On one that is already seeded it stops and changes nothing. If you delete the database and re-seed, restart the server, since it caches vocabulary IDs in memory.
 
 Start the app and open <http://127.0.0.1:8000>:
 

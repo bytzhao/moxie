@@ -14,7 +14,7 @@ from datetime import datetime
 from dotenv import load_dotenv
 
 from backend.models import HskVocabulary, StatusTier, Users, UserVocab
-from data.db import SessionLocal, create_tables
+from data.db import DB_PATH, SessionLocal, create_tables
 from data.hsk_vocab import HSK_VOCAB
 
 load_dotenv()
@@ -24,15 +24,19 @@ USER_NAME = os.getenv("USER_NAME")
 USER_EMAIL = os.getenv("USER_EMAIL")
 
 
-# TODO: seeding should have UNIQUENESS constraint on all attempt-inserted entries
+class AlreadySeededError(Exception):
+    """Raised when the DB already holds a vocabulary list or a user."""
 
 
 # -------------------
 # Full Seed Pipeline
 # -------------------
 def seed_all(baseline_level, user_name, user_email):
+    """Fills an empty DB. One transaction, so a crash partway leaves it empty, not half-seeded."""
     create_tables()
-    with SessionLocal() as session:
+    with SessionLocal.begin() as session:
+        if session.query(HskVocabulary).first() or session.query(Users).first():
+            raise AlreadySeededError
         seed_hsk_vocab(session)
         user = seed_user(session, user_name, user_email)
         calibrate_user_vocab(session, user, baseline_level)
@@ -91,7 +95,7 @@ def seed_hsk_vocab(session, vocab_dict=HSK_VOCAB):
                     sense=entry.pos,  # part of speech; "" when hsk30.txt leaves it blank
                 )
             )
-    session.commit()
+    session.flush()
 
 
 def seed_user(session, user_name, user_email):
@@ -102,7 +106,7 @@ def seed_user(session, user_name, user_email):
         created_time=datetime.now(),
     )
     session.add(user)
-    session.commit()
+    session.flush()
     return user
 
 
@@ -138,7 +142,6 @@ def calibrate_user_vocab(session, user, baseline_level):
                 last_encounter_time=calibration_time,
             )
         )
-    session.commit()
 
 
 if __name__ == "__main__":
@@ -151,4 +154,10 @@ if __name__ == "__main__":
             "USER_EMAIL has not been set in .env. Copy .env.example to .env and fill it in."
         )
 
-    seed_all(BASELINE_HSK_LEVEL, USER_NAME, USER_EMAIL)
+    try:
+        seed_all(BASELINE_HSK_LEVEL, USER_NAME, USER_EMAIL)
+    except AlreadySeededError:
+        raise SystemExit(
+            f"{DB_PATH} is already seeded, so nothing was changed. To start over, move or "
+            "delete that file (it holds all your progress), then run this again."
+        ) from None

@@ -33,7 +33,7 @@
 - [x] compound → character appearances: logged when an already-seen character with matching pinyin is missed (PRD §VII)
 - [x] neutral tones: the character's full tone is accepted too (PRD §X)
 - [x] `grade()` saves everything in one transaction, so a crash partway leaves the passage ungraded and the profile untouched
-- [ ] `data/seed.py` is not safe to re-run: it duplicates the whole `hsk_vocab` table
+- [x] `data/seed.py` refuses to run on a database that is already seeded
 - [ ] per-word queries in `compute_recency_scores()` and `seed_claude_triples()`
 
 ### 5. Deploy
