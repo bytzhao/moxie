@@ -9,7 +9,7 @@ FUNCTIONALITY: FPG orchestrator.
 from datetime import datetime
 from functools import cache
 from math import exp
-from random import choice
+from random import choice, random
 from types import MappingProxyType
 
 from sqlalchemy import func, select
@@ -392,10 +392,12 @@ def select_frontier(
     recency_scores: dict[int, RecencyScore], remaining_frontier_allowance: int
 ) -> tuple[set, set]:
     """Splits recency score dict into partition of frontier & other encountered IDs."""
-    # sort vocab units by recency, descending
+    # sort vocab units by recency, descending (ties broken randomly, PRD §VII)
     sorted_recency_dict = dict(
         sorted(
-            recency_scores.items(), key=lambda item: item[1].total_score, reverse=True
+            recency_scores.items(),
+            key=lambda item: (item[1].total_score, random()),
+            reverse=True,
         )
     )
 

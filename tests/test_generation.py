@@ -408,9 +408,7 @@ def test_rand_pick_new_words_input_unchanged():
 # Frontier Selection (select_frontier)
 # ---------------
 # NOTE: select_frontier only reads .total_score, so the other three components are left None.
-# NOTE: dict INSERTION ORDER is part of the input here - ties keep it (sorted() is stable).
-# In production that order comes from compute_recency_scores' UserVocab query
-# (.order_by(UserVocab.vocab_id)), i.e. ties resolve to the lowest vocab_id.
+# NOTE: ties are broken randomly (PRD §VII), so they are tested separately below.
 def _scores(id_to_total: dict[int, float]) -> dict[int, RecencyScore]:
     """ID -> total_score shorthand, in the given insertion order."""
     return {
@@ -449,13 +447,6 @@ allowance_sf_4 = 0
 expected_frontier_sf_4 = set()
 expected_other_sf_4 = {1, 2, 3}
 
-# --- Scenario 5: tie STRADDLING the cutoff - one clear winner, then three-way tie for 2 slots ---
-# tied IDs (7, 3, 5) inserted in that order, NOT ascending, so "lowest ID wins" != "first inserted wins"
-recency_scores_sf_5 = _scores({7: 0.5, 1: 0.1, 3: 0.5, 9: 0.9, 5: 0.5})
-allowance_sf_5 = 3
-expected_frontier_sf_5 = {9, 7, 3}
-expected_other_sf_5 = {1, 5}
-
 
 # B) Parametrization
 @pytest.mark.parametrize(
@@ -489,13 +480,6 @@ expected_other_sf_5 = {1, 5}
             expected_other_sf_4,
             id="zero allowance",
         ),
-        pytest.param(
-            recency_scores_sf_5,
-            allowance_sf_5,
-            expected_frontier_sf_5,
-            expected_other_sf_5,
-            id="tie straddles cutoff",
-        ),
     ],
 )
 
@@ -509,3 +493,22 @@ def test_select_frontier(
 
     assert expected_frontier == frontier_set
     assert expected_other == other_set
+
+
+def test_select_frontier_random_ties():
+    """Tie STRADDLING the cutoff: one clear winner (9), then a three-way tie for 2 slots."""
+    recency_scores = _scores({7: 0.5, 1: 0.1, 3: 0.5, 9: 0.9, 5: 0.5})
+
+    seen_frontiers = set()
+    for _ in range(300):
+        frontier_set, other_set = select_frontier(recency_scores, 3)
+        assert frontier_set | other_set == {1, 3, 5, 7, 9}
+        assert not frontier_set & other_set
+        seen_frontiers.add(frozenset(frontier_set))
+
+    # 9 always makes it, 1 never does, and every pair of tied IDs gets picked sometimes
+    assert seen_frontiers == {
+        frozenset({9, 3, 5}),
+        frozenset({9, 3, 7}),
+        frozenset({9, 5, 7}),
+    }

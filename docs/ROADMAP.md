@@ -32,7 +32,7 @@ Scope of the items marked † depends on the experiment.
 ### 4. Fix before real use
 - [x] umlaut: `v` and `ü` are both correct, `u` is a slight error (PRD §X)
 - [ ] new-word cap: apply the PRD's 1/2/3/4 cap by passage length in `get_new_words()` (approved). Existing tests that expect the uncapped behavior need updating.
-- [ ] tie-breaking: break recency-score ties randomly, as the PRD says (approved). The code takes the lowest vocab ID today, and one existing test expects that.
+- [x] tie-breaking: recency-score ties are broken randomly (PRD §VII)
 - [x] compound → character appearances: logged for already-seen characters with matching pinyin (PRD §VII)
 - [ ] `grade()` commits in several separate sessions, so a crash partway leaves a half-applied grade
 - [ ] `data/seed.py` is not safe to re-run: it duplicates the whole `hsk_vocab` table
