@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Results – Moxie</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Results</h1>
+  <p id="score"></p>
+  <p class="muted">Under each character: what you typed, then the answer.</p>
+  <div id="graded" class="graded"></div>
+
+  <section id="mistakes" hidden>
+    <h2>Mistakes</h2>
+    <ul id="mistake-list"></ul>
+  </section>
+
+  <section>
+    <h2>Vocabulary changes</h2>
+    <ul id="change-list"></ul>
+    <p id="no-changes" class="muted" hidden>No words changed level this time.</p>
+  </section>
+
+  <a class="button" href="index.html">Exit</a>
+</main>
+<script src="app.js"></script>
+<script>
+  // indexes match PinyinError and StatusTier in backend/schemas.py
+  const ERRORS = ["", "typo", "retroflex (zh/z, ch/c, sh/s)", "u instead of ü",
+                  "n/ng", "wrong tone", "skipped", "wrong pinyin"];
+  const TIERS = ["Not encountered", "Learning", "Familiar", "Solid", "Mastered"];
+
+  const result = store.get("result");
+  if (result) {
+    show(result);
+  } else {
+    location.replace("index.html");
+  }
+
+  function show({ grade }) {
+    const graded = document.getElementById("graded");
+    const mistakes = document.getElementById("mistake-list");
+    let position = 0;
+    let correct = 0;
+
+    for (const unit of grade.vocab_error_list) {
+      const word = element("div", "word");
+      unit.chars.forEach((char, i) => {
+        const typed = grade.user_pinyin[position++];
+        const error = unit.error_type[i];
+        if (error === 0) correct++;
+
+        const column = element("div", `char ${error === 0 ? "correct" : "missed"}`);
+        const hanzi = element("span", "hanzi", char);
+        hanzi.lang = "zh-Hans";
+        column.append(hanzi, element("span", "typed", typed),
+                      element("span", "key", unit.pinyin[i]));
+        word.append(column);
+
+        if (error !== 0) {
+          const item = element("li");
+          item.append(element("span", "zh", char),
+                      ` ${unit.pinyin[i]}, you typed ${typed}: ${ERRORS[error]}`);
+          mistakes.append(item);
+        }
+      });
+      graded.append(word);
+    }
+
+    document.getElementById("score").textContent =
+      `${correct} of ${position} characters correct`;
+    document.getElementById("mistakes").hidden = mistakes.children.length === 0;
+
+    const changes = Object.values(grade.promo_demo_dict);
+    document.getElementById("no-changes").hidden = changes.length > 0;
+    for (const change of changes) {
+      const item = element("li");
+      const arrow = change.final_status > change.initial_status ? "↑" : "↓";
+      item.append(element("span", "zh", change.char.join("")),
+        ` ${arrow} ${TIERS[change.initial_status]} → ${TIERS[change.final_status]}`);
+      document.getElementById("change-list").append(item);
+    }
+  }
+</script>
+</body>
+</html>

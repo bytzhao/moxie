@@ -6,10 +6,12 @@ Main FastAPI app that defines the HTTP routes and which files are responsible fo
 
 import logging
 from datetime import datetime
+from pathlib import Path
 from typing import Literal
 
 import anthropic
 from fastapi import FastAPI, HTTPException, status
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from backend.csm import CSMUpdate
@@ -25,6 +27,7 @@ from backend.grading import (
     UserPassageLenError,
     grade,
 )
+from backend.levenshtein import trim_and_seg
 from backend.schemas import VocabUnit
 
 logger = logging.getLogger(__name__)
@@ -54,8 +57,8 @@ class GradeRequest(BaseModel):
     user_passage: str
 
 
-# TODO: currently mirrors backend output - should be reshaped for results.html for M2
 class GradeResponse(BaseModel):
+    user_pinyin: list[str]  # the submission split per character, aligned with the key
     vocab_error_list: list[VocabUnit]
     promo_demo_dict: dict[int, CSMUpdate]
 
@@ -119,16 +122,18 @@ def grade_user(grade_req: GradeRequest) -> GradeResponse:
         # 400 bad request
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"User passage length [{len(err.seg_user_passage)}] doesn't match correct length of [{err.correct_len}]",
+            detail=f"You typed {len(err.seg_user_passage)} syllables, but the passage has {err.correct_len} characters.",
         ) from err
 
     # otherwise, send back to frontend
-    user_grade = GradeResponse(vocab_error_list=errors, promo_demo_dict=promos_demos)
+    user_grade = GradeResponse(
+        user_pinyin=trim_and_seg(grade_req.user_passage),
+        vocab_error_list=errors,
+        promo_demo_dict=promos_demos,
+    )
     return user_grade
 
 
-# (1) ALL CORRECT
-# passages: GRADED
-# appearances: 4 new appearances w/ current date + given passage ID (1)
-# user_vocab: all increment to familiar +1
-# nothing promoted, nothing demoted
+# the web pages; mounted last so it never shadows the API routes above
+FRONTEND_DIR = Path(__file__).parent.parent / "frontend"
+moxie.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

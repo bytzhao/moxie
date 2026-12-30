@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Moxie</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Moxie</h1>
+  <p class="muted">Read a passage written from words you know, and type its pinyin.</p>
+  <p id="resume" hidden><a href="decode.html">Continue your unfinished passage</a></p>
+
+  <form id="form">
+    <fieldset>
+      <legend>Passage length</legend>
+      <label><input type="radio" name="length" value="30-50" checked> 30–50 characters</label>
+      <label><input type="radio" name="length" value="50-100"> 50–100 characters</label>
+      <label><input type="radio" name="length" value="100-150"> 100–150 characters</label>
+      <label><input type="radio" name="length" value="150-250"> 150–250 characters</label>
+    </fieldset>
+    <button id="generate">Generate</button>
+  </form>
+  <p id="status" role="status"></p>
+</main>
+<script src="app.js"></script>
+<script>
+  const form = document.getElementById("form");
+  const button = document.getElementById("generate");
+  const status = document.getElementById("status");
+
+  // also runs when the browser restores this page with the Back button
+  addEventListener("pageshow", () => {
+    document.getElementById("resume").hidden = !store.get("passage");
+    button.disabled = false;
+    status.textContent = "";
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    status.className = "muted";
+    status.textContent = "Writing your passage. This takes about 10 seconds.";
+    try {
+      const passage = await postJson("/api/fpg", {
+        passage_length: new FormData(form).get("length"),
+      });
+      store.set("passage", passage);
+      store.remove("draft");
+      location.href = "decode.html";
+    } catch (error) {
+      status.className = "error";
+      status.textContent = error.message;
+      button.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

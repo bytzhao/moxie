@@ -8,7 +8,7 @@
 
 Learners who speak Mandarin well often can't *read* it at the same level. The bottleneck is decoding, or looking at a character and producing its sound, which Moxie targets directly. It tracks which of the ~11,000 words in the official HSK 3.0 vocabulary you know, has Claude write a short passage built almost entirely from those words plus a handful of "frontier" words you most need to practice, and asks you to type the pinyin (romanized pronunciation, with tone numbers) for every character. Your answer is graded character by character and fed back into your vocabulary profile, which shapes the next passage.
 
-> **Status:** Phase 1 proof of concept, not usable yet. Generating passages with Claude and grading answers both work through the API. The web pages and deployment are not built. See [Roadmap](#roadmap).
+> **Status:** Phase 1 proof of concept. The full loop works in the browser on a local machine: generate a passage, type its pinyin, see the results. It isn't deployed yet. See [Roadmap](#roadmap).
 
 ---
 
@@ -63,7 +63,7 @@ Moxie is specified before it is built. The [Product Requirements Document](docs/
 
 ```
 backend/
-  main.py          FastAPI routes: GET /api/health, POST /api/fpg, POST /api/grade
+  main.py          serves the web pages and the API: GET /api/health, POST /api/fpg, POST /api/grade
   grading.py       grading orchestrator: input checks → levenshtein → csm → appearance log
   levenshtein.py   per-character grading: tone check, variant matching, weighted edit distance
   csm.py           learner state machine: promotions, demotions, compound→character demotions
@@ -80,7 +80,7 @@ data/
 experiments/       one-off scripts, starting with the 20-passage generation trial
 docs/              PRD, roadmap, earlier concept docs
 tests/             pytest suites for segmentation, word selection, recency scoring, grading and state changes
-frontend/          (planned) generate, decode, and results pages; files are empty
+frontend/          generate, decode, and results pages, plus shared style.css and app.js
 ```
 
 ## Running locally
@@ -102,7 +102,14 @@ ruff check . && ruff format --check .
 
 Run `python -m data.seed` only once per database: re-running it duplicates the vocabulary table. If you delete the database and re-seed, restart the server, since it caches vocabulary IDs in memory.
 
-The API starts with `uvicorn backend.main:moxie`; try it at `http://127.0.0.1:8000/docs`. Generating a passage calls the Claude API and costs a few cents. It needs credentials: `ant auth login`   (or set `ANTHROPIC_API_KEY`), ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart. There is no web page yet.
+Start the app and open <http://127.0.0.1:8000>:
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+uvicorn backend.main:moxie
+```
+
+Each generated passage calls the Claude API and costs a few cents.
 
 ## Roadmap
 
@@ -111,7 +118,8 @@ The API starts with `uvicorn backend.main:moxie`; try it at `http://127.0.0.1:80
 - [x] API routes wiring grading end to end
 - [x] Word selection, recency scoring and segmentation
 - [x] 20-passage experiment and Claude passage generation
-- [ ] **Next:** plain generate / decode / results pages
+- [x] Plain generate / decode / results pages
+- [ ] **Next:** fixes before real use
 - [ ] Deployment for personal use
 
 After that, no new features until the app has had two weeks of real use. A live typing cursor and other extras are deferred.

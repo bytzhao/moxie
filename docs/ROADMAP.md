@@ -2,7 +2,7 @@
 
 **Goal:** the first usable version. Generate passage → type pinyin → submit → see results → vocab profile updates, deployed for personal use. See PRD §XVI for milestone framing.
 
-**Status (December 30th, 2026):** generating and grading passages both work through the API. The frontend files are empty. Nothing since `main` has been merged.
+**Status (December 30th, 2026):** the whole loop works in the browser on the local machine. It isn't deployed. Nothing since `main` has been merged.
 
 ## First usable version
 
@@ -21,12 +21,12 @@
 - [x] `POST /api/fpg`, returning `new_word_hints`
 - [x] run end to end with real passages (generate → grade) on a copy of the database
 
-### 3. Plain frontend (next)
-- [ ] `index.html`: length selector and Generate button
-- [ ] `decode.html`: passage, text input, Submit
-- [ ] `results.html`: color-coded answer vs. key, promotions and demotions
+### 3. Plain frontend
+- [x] `index.html`: length selector and Generate button
+- [x] `decode.html`: passage, text input, Submit
+- [x] `results.html`: color-coded answer vs. key, promotions and demotions
 
-### 4. Fix before real use
+### 4. Fix before real use (next)
 - [x] umlaut: `v` and `ü` are both correct, `u` is a slight error (PRD §X)
 - [x] new-word cap: 1/2/3/4 by passage length (PRD §VIII)
 - [x] tie-breaking: recency-score ties are broken randomly (PRD §VII)

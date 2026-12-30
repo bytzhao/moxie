@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Decode – Moxie</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Type the pinyin</h1>
+  <div id="passage" class="passage" lang="zh-Hans"></div>
+
+  <section id="hints" hidden>
+    <h2>New words</h2>
+    <ul id="hint-list"></ul>
+  </section>
+
+  <form id="form">
+    <label for="answer">Your pinyin</label>
+    <textarea id="answer" required autofocus spellcheck="false" autocomplete="off"
+              autocorrect="off" autocapitalize="off" aria-describedby="help"></textarea>
+    <p id="help" class="muted">
+      End every syllable with its tone: 1–4, or 0 for neutral (ni3 hao3 ma0).
+      Type - for a character you don't know, v or ü for ü, and r0 for the 儿 in words
+      like 画儿. Spaces and punctuation don't matter.
+    </p>
+    <button id="submit">Submit</button>
+  </form>
+  <p id="status" role="status"></p>
+</main>
+<script src="app.js"></script>
+<script>
+  const passage = store.get("passage");
+  if (!passage) location.replace("index.html");
+
+  const form = document.getElementById("form");
+  const answer = document.getElementById("answer");
+  const button = document.getElementById("submit");
+  const status = document.getElementById("status");
+
+  if (passage) {
+    document.getElementById("passage").textContent = passage.rendered_text;
+    answer.value = store.get("draft") ?? "";
+
+    const hints = Object.entries(passage.new_word_hints);
+    document.getElementById("hints").hidden = hints.length === 0;
+    for (const [word, pinyin] of hints) {
+      const item = element("li");
+      item.append(element("span", "zh", word), ` ${pinyin}`);
+      document.getElementById("hint-list").append(item);
+    }
+  }
+
+  answer.addEventListener("input", () => store.set("draft", answer.value));
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    status.className = "muted";
+    status.textContent = "Grading…";
+    try {
+      const grade = await postJson("/api/grade", {
+        passage_id: passage.passage_id,
+        user_passage: answer.value,
+      });
+      store.set("result", { grade });
+      store.remove("passage");
+      store.remove("draft");
+      location.replace("results.html");
+    } catch (error) {
+      status.className = "error";
+      status.textContent = error.message;
+      button.disabled = false;
+      // already graded, or gone: this passage can't be submitted any more
+      if (error.status === 409 || error.status === 404) {
+        store.remove("passage");
+        store.remove("draft");
+        button.disabled = true;
+        const link = element("a", "", "Start a new one");
+        link.href = "index.html";
+        status.append(" ", link);
+      }
+    }
+  });
+</script>
+</body>
+</html>
