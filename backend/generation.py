@@ -31,6 +31,14 @@ FRONTIER_ALLOWANCE = {
     (150, 250): (15, 20),
 }
 
+# most new words introduced per passage, by passage length (PRD §VIII)
+NEW_WORDS_MAX = {
+    (30, 50): 1,
+    (50, 100): 2,
+    (100, 150): 3,
+    (150, 250): 4,
+}
+
 TIME_PRESSURE_LAMBDAS = {
     StatusTier.LEARNING: 1,
     StatusTier.FAMILIAR: 0.5,
@@ -88,10 +96,13 @@ def fpg_orchestrator(passage_len: tuple[int, int], user_id: int):
 
     # calculate frontier min & max
     frontier_min, frontier_max = FRONTIER_ALLOWANCE[passage_len]
+    new_words_max = NEW_WORDS_MAX[passage_len]
 
     # calculate recency scores & elligible units
     new_ids_set, frontier_triple_dict, other_encountered_triple_dict = (
-        get_elligible_ids(user_id, current_time, frontier_max, SessionLocal)
+        get_elligible_ids(
+            user_id, current_time, frontier_max, new_words_max, SessionLocal
+        )
     )
 
     # TODO: prompt Claude for passage (hardcoded for now)
@@ -126,12 +137,16 @@ def fpg_orchestrator(passage_len: tuple[int, int], user_id: int):
 # Recency Score & Frontier Selection
 # ----------------------
 def get_elligible_ids(
-    user_id: int, current_time: datetime, frontier_max: int, s_maker: sessionmaker
+    user_id: int,
+    current_time: datetime,
+    frontier_max: int,
+    new_words_max: int,
+    s_maker: sessionmaker,
 ):
     frontier_triple_dict = {}
 
     # get frontier allowance, calc # of new words to add, and gen new words set
-    new_words_set = get_new_words(user_id, frontier_max, s_maker)
+    new_words_set = get_new_words(user_id, new_words_max, s_maker)
     num_new_words = len(new_words_set)
 
     # fill new words to frontier_triple dict, if any
@@ -159,8 +174,8 @@ def get_elligible_ids(
 # ----------------------
 # New Word Selection
 # ----------------------
-def get_new_words(user_id: int, frontier_max: int, s_maker: sessionmaker) -> set:
-    """Fetch a set of new words for the user given their # of learning words."""
+def get_new_words(user_id: int, new_words_max: int, s_maker: sessionmaker) -> set:
+    """Fetch a set of new words: the Learning deficit, capped at new_words_max."""
     new_words_set = set()
 
     # count how many learning words for this user
@@ -196,9 +211,9 @@ def get_new_words(user_id: int, frontier_max: int, s_maker: sessionmaker) -> set
         all_new_words = session.execute(new_words_query).all()
         all_new_words_dict = {row.vocab_id: row.hsk_level for row in all_new_words}
 
-    # randomly pick new words (capped at frontier_max)
+    # randomly pick new words (capped at new_words_max)
     new_words_set = rand_pick_new_words(
-        min(frontier_max, new_word_allowance), all_new_words_dict
+        min(new_words_max, new_word_allowance), all_new_words_dict
     )
     return new_words_set
 

@@ -31,7 +31,7 @@ Scope of the items marked † depends on the experiment.
 
 ### 4. Fix before real use
 - [x] umlaut: `v` and `ü` are both correct, `u` is a slight error (PRD §X)
-- [ ] new-word cap: apply the PRD's 1/2/3/4 cap by passage length in `get_new_words()` (approved). Existing tests that expect the uncapped behavior need updating.
+- [x] new-word cap: 1/2/3/4 by passage length (PRD §VIII)
 - [x] tie-breaking: recency-score ties are broken randomly (PRD §VII)
 - [x] compound → character appearances: logged for already-seen characters with matching pinyin (PRD §VII)
 - [ ] `grade()` commits in several separate sessions, so a crash partway leaves a half-applied grade
@@ -57,7 +57,7 @@ Then: **no new features until it has been used for two weeks.** The clock starts
 
 **Passage generation groundwork (on `feat/fpg-pipeline`, not merged)**
 - [x] static unit index S1 (`load_hsk_triples_dict()`), replacing `polychars.txt`
-- [x] new-word selection: random from the lowest HSK level with unseen words (per-length cap missing, see section 4)
+- [x] new-word selection: random from the lowest HSK level with unseen words
 - [x] recency scoring: time pressure, relative interaction, historical memory, combined score
 - [x] frontier / other-encountered split and prompt rows (`get_elligible_ids()`)
 - [x] segmenter rewrite: FMM/BMM choice, hallucinated and not-encountered checks, `gen_pinyin` retired

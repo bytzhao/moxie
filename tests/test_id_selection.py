@@ -26,6 +26,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from backend.generation import (
+    FRONTIER_ALLOWANCE,
+    NEW_WORDS_MAX,
     IdNotFoundError,
     compute_recency_scores,
     get_elligible_ids,
@@ -496,6 +498,7 @@ def test_get_elligible_ids(
         user_id=1,
         current_time=BASE_TIME,
         frontier_max=frontier_max,
+        new_words_max=frontier_max,  # per-length cap lifted here; see the test below
         s_maker=scratch_s_maker,
     )
 
@@ -504,6 +507,36 @@ def test_get_elligible_ids(
     assert set(expected_new_ids) == new_words_set
     assert set(expected_frontier_ids) == frontier_dict.keys()
     assert set(expected_other_ids) == other_dict.keys()
+
+
+# --- New-word cap per passage length (PRD §VIII) ---
+# The PRD's own example: 21 Learning words -> deficit of 25 - 21 = 4 new words.
+# 150-250 chars: 4 new + 16 by recency. 30-50 chars: capped at 1 new + 4 by recency.
+@pytest.mark.parametrize(
+    "passage_len, expected_new, expected_recency",
+    [((30, 50), 1, 4), ((50, 100), 2, 8), ((100, 150), 3, 12), ((150, 250), 4, 16)],
+)
+def test_new_word_cap_by_length(
+    scratch_s_maker, passage_len, expected_new, expected_recency
+):
+    seed_rows_helper(
+        scratch_s_maker,
+        _uv_rows(LEARNING_FILLER_IDS[:21], StatusTier.LEARNING)
+        + _uv_rows(NE_L1_IDS + NE_L2_IDS, StatusTier.NOT_ENCOUNTERED),
+        [],
+        [],
+    )
+
+    new_words_set, frontier_dict, _ = get_elligible_ids(
+        user_id=1,
+        current_time=BASE_TIME,
+        frontier_max=FRONTIER_ALLOWANCE[passage_len][1],
+        new_words_max=NEW_WORDS_MAX[passage_len],
+        s_maker=scratch_s_maker,
+    )
+
+    assert len(new_words_set) == expected_new
+    assert len(frontier_dict.keys() - new_words_set) == expected_recency
 
 
 # ---------------
