@@ -42,14 +42,13 @@ Keep the current stack; switching would only slow things down.
 - **Backend:** Python 3.14, FastAPI
 - **Database:** SQLite via SQLAlchemy. `data/moxie.db` (gitignored) holds per-user state. `data/hsk30.txt` is the static HSK 3.0 list it is seeded from.
 - **Frontend:** vanilla HTML, CSS and JavaScript
-- **LLM:** Claude Sonnet, inside passage generation only. Validation, grading and vocabulary updates are deterministic code.
+- **LLM:** Claude Sonnet, inside passage generation only, including asking which reading an ambiguous word has. Validation, grading and vocabulary updates are deterministic code.
 
 **Commands** (inside `.venv`): `pytest`, `ruff check .`, `ruff format --check .` (CI runs all three). `python -m data.seed` seeds a new DB. It is not safe to re-run on an existing one: it duplicates rows.
 
 ## V. Current Phase
 Building the first usable version: generate passage → type pinyin → submit → see results → vocab profile updates.
-- **Done:** grading, learner state machine, `POST /api/grade`; on `feat/fpg-pipeline` (not merged), word selection, recency scoring and the segmenter rewrite.
-- **Next:** the 20-passage experiment. Generate about 20 real passages, run them through the segmenter, and report how often and why they fail.
-- **Provisional until then:** the retry, ID-resolution and reprompt design in PRD §VIII.C. Don't build it out in full, and don't delete it.
+- **Done (not merged):** generating passages (`POST /api/fpg`) and grading them (`POST /api/grade`).
+- **Next:** the plain frontend, then the pre-use fixes in the roadmap, then deployment.
 - **Deferred:** live caret and keystroke color-coding. The first UI is plain and clean.
 - **After it ships:** no new features until I've used it for two weeks.

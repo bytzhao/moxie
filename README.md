@@ -8,34 +8,34 @@
 
 Learners who speak Mandarin well often can't *read* it at the same level. The bottleneck is decoding, or looking at a character and producing its sound, which Moxie targets directly. It tracks which of the ~11,000 words in the official HSK 3.0 vocabulary you know, has Claude write a short passage built almost entirely from those words plus a handful of "frontier" words you most need to practice, and asks you to type the pinyin (romanized pronunciation, with tone numbers) for every character. Your answer is graded character by character and fed back into your vocabulary profile, which shapes the next passage.
 
-> **Status:** Phase 1 proof of concept, not usable yet. Grading, the learner model, word selection, recency scoring and segmentation are built and tested, and grading is reachable through the API. Claude passage generation, the frontend and deployment are not built. See [Roadmap](#roadmap).
+> **Status:** Phase 1 proof of concept, not usable yet. Generating passages with Claude and grading answers both work through the API. The web pages and deployment are not built. See [Roadmap](#roadmap).
 
 ---
 
 ## How it works
 
-This is the loop Moxie is being built around; the Claude generation and re-prompt steps are not implemented yet. Every passage both tests the learner and updates the model of what they know.
+Every passage both tests the learner and updates the model of what they know.
 
 ```mermaid
 flowchart LR
     A["Vocabulary profile<br/>(per-word status tiers)"] --> B["Passage generation<br/>(Claude, constrained vocab)"]
     B --> C["Segmentation & validation<br/>(BiMM + checks)"]
-    C -- "invalid: targeted re-prompt" --> B
+    C -- "invalid: one fresh retry" --> B
     C --> D["Learner types pinyin"]
     D --> E["Grading<br/>(tone check + weighted edit distance)"]
     E --> F["State update<br/>(promotion / demotion rules)"]
     F --> A
 ```
 
-Inside the app, Claude is used only for passage generation. Everything that decides what counts as correct, including segmentation, validation, grading, and vocabulary state changes, is deterministic code. The one planned exception is asking the model which reading of an ambiguous word a passage uses. The model's output is not trusted until it passes validation.
+Inside the app, Claude is used only for passage generation. Everything that decides what counts as correct, including segmentation, validation, grading, and vocabulary state changes, is deterministic code. The one exception is asking the model which reading of an ambiguous word a passage uses. The model's output is not trusted until it passes validation.
 
 ## Engineering highlights
 
-**Validating LLM output instead of trusting it.** A passage is checked against the learner's known vocabulary before it is shown. Characters outside the HSK list (hallucinations) and words the learner hasn't encountered yet each raise a distinct, structured error. The design adds frontier-word counts, targeted correction prompts and a retry limit. How much of that gets built depends on an upcoming experiment with about 20 real generated passages.
+**Validating LLM output instead of trusting it.** A passage is checked against the learner's known vocabulary before it is shown. Characters outside the HSK list (hallucinations), words or readings the learner hasn't encountered, and too few frontier words all reject it. A rejected passage is replaced by one fresh attempt, then the request fails. The design was simplified after a [20-passage experiment](docs/ROADMAP.md) showed that real failures were ordinary phrases being segmented too strictly.
 
 **Word segmentation without spaces.** Written Chinese has no word boundaries, and a vocabulary list alone can't resolve overlapping matches (中国人民 can be 中国 + 人民 or 中国人 + 民). Moxie uses a hand-written bidirectional maximum-matching (BiMM) segmenter over the HSK dictionary rather than an off-the-shelf library, so that segmentation and validation share one source of truth.
 
-**Characters with more than one pronunciation.** Most ambiguous characters are settled once they're segmented into a compound with a single reading. For the rest (e.g. 得, 长), the design looks up every HSK reading of the word and asks the model, in a separate request, which one the passage uses. The lookup index is built; the resolution step is not.
+**Characters with more than one pronunciation.** Most ambiguous characters are settled once they're segmented into a compound with a single reading. For the rest (e.g. 得, 长), Moxie looks up every HSK reading of the word and asks the model, in a separate request that doesn't reveal what the learner knows, which one the passage uses.
 
 **Grading that tells a slip from a gap.** Tone errors are always severe. Beyond that, the grader distinguishes systematic phonological slips from real knowledge gaps:
 - *Exact-match variants:* retroflex blur (zh/z, ch/c, sh/s), nasal confusion (n/ng) and ü typed as u are each generated as a candidate string and matched by equality. Either v or ü is accepted for ü.
@@ -55,7 +55,7 @@ Moxie is specified before it is built. The [Product Requirements Document](docs/
 |---|---|
 | Backend | Python 3.14, FastAPI |
 | Database | SQLite via SQLAlchemy 2.0 ORM |
-| LLM | Claude Sonnet, passage generation only (not integrated yet) |
+| LLM | Claude Sonnet, passage generation only |
 | Frontend | Vanilla HTML / CSS / JavaScript (no framework) |
 | Tooling | pytest, ruff, GitHub Actions |
 
@@ -63,13 +63,14 @@ Moxie is specified before it is built. The [Product Requirements Document](docs/
 
 ```
 backend/
-  main.py          FastAPI routes: GET /api/health, POST /api/grade
+  main.py          FastAPI routes: GET /api/health, POST /api/fpg, POST /api/grade
   grading.py       grading orchestrator: input checks → levenshtein → csm → appearance log
   levenshtein.py   per-character grading: tone check, variant matching, weighted edit distance
   csm.py           learner state machine: promotions, demotions, compound→character demotions
-  generation.py    word selection and recency scoring; generation orchestrator (partial)
+  generation.py    generation orchestrator; word selection and recency scoring
   segmenter.py     BiMM segmentation and word-level passage validation
-  llm.py           Claude API calls and prompt template
+  resolution.py    maps segmented words to vocabulary IDs and checks them
+  llm.py           Claude API calls and prompt templates
   models.py        SQLAlchemy ORM models
   schemas.py       shared dataclasses and enums
 data/
@@ -101,7 +102,7 @@ ruff check . && ruff format --check .
 
 Run `python -m data.seed` only once per database: re-running it duplicates the vocabulary table. If you delete the database and re-seed, restart the server, since it caches vocabulary IDs in memory.
 
-The API starts with `uvicorn backend.main:moxie`, but there is no web page yet and no way to generate a passage, so there is nothing to grade in a fresh database.
+The API starts with `uvicorn backend.main:moxie`; try it at `http://127.0.0.1:8000/docs`. Generating a passage calls the Claude API and costs a few cents. It needs credentials: `ant auth login`   (or set `ANTHROPIC_API_KEY`), ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart. There is no web page yet.
 
 ## Roadmap
 
@@ -109,9 +110,8 @@ The API starts with `uvicorn backend.main:moxie`, but there is no web page yet a
 - [x] Grading engine and learner state machine
 - [x] API routes wiring grading end to end
 - [x] Word selection, recency scoring and segmentation
-- [ ] **Next:** generate about 20 real passages and measure how often and why they fail validation
-- [ ] Claude passage generation
-- [ ] Plain generate / decode / results pages
+- [x] 20-passage experiment and Claude passage generation
+- [ ] **Next:** plain generate / decode / results pages
 - [ ] Deployment for personal use
 
 After that, no new features until the app has had two weeks of real use. A live typing cursor and other extras are deferred.

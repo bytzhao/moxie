@@ -2,7 +2,7 @@
 
 **Goal:** the first usable version. Generate passage → type pinyin → submit → see results → vocab profile updates, deployed for personal use. See PRD §XVI for milestone framing.
 
-**Status (December 30th, 2026):** grading works end to end through the API. Word selection, recency scoring and the segmenter rewrite are done on `feat/fpg-pipeline`, which is not merged into `main`. The 20-passage experiment has been run; passage generation isn't wired into the app yet, and the frontend files are empty.
+**Status (December 30th, 2026):** generating and grading passages both work through the API. The frontend files are empty. Nothing since `main` has been merged.
 
 ## First usable version
 
@@ -11,20 +11,17 @@
 - [x] generate about 20 real passages using word lists from `get_elligible_ids()`
 - [x] run each through the segmenter; record pass/fail, error type and offending words
 - [x] report how often and why passages fail: 7 of 20 failed, all on compounds built entirely from known words (拿走, 穿着, 不难...). No non-HSK words. Raw data in `experiments/results/`.
-- [ ] decide how much of the retry, ID-resolution and reprompt design (PRD §VIII.C) is needed, and record it in the PRD Decision Log
+- [x] decide how much of the retry, ID-resolution and reprompt design (PRD §VIII.C) is needed, and record it in the PRD Decision Log
 
 ### 2. Passage generation
-Scope of the items marked † depends on the experiment.
-- [ ] `backend/llm.py`: Claude call + prompt templates
-- [ ] † ID resolution: map each segmented unit to one vocab ID. Some form of this is required, because the answer key is stored as vocab IDs. (`assign_seg_passage_ids()` is an uncommitted stub.)
-- [ ] † ID-level checks: ineligible reading, frontier count
-- [ ] † retry loop and edit prompts; decide whether resolution calls count toward the retry budget
-- [ ] `Passages`: add a passage-text column. `answer_key` holds vocab IDs without punctuation, so the displayed passage can't be rebuilt from it.
-- [ ] write the passage to `Passages`; return `new_word_hints`
-- [ ] `POST /api/fpg`
-- [ ] end-to-end test with a real generated passage
+- [x] segment with known words first (`segment_passage()`)
+- [x] ID resolution and ID-level checks (`resolution.py`), with one blind Claude request for ambiguous readings
+- [x] one fresh retry, then an error
+- [x] `Passages.passage_text` column; passage and answer key saved
+- [x] `POST /api/fpg`, returning `new_word_hints`
+- [x] run end to end with real passages (generate → grade) on a copy of the database
 
-### 3. Plain frontend
+### 3. Plain frontend (next)
 - [ ] `index.html`: length selector and Generate button
 - [ ] `decode.html`: passage, text input, Submit
 - [ ] `results.html`: color-coded answer vs. key, promotions and demotions
@@ -34,6 +31,7 @@ Scope of the items marked † depends on the experiment.
 - [x] new-word cap: 1/2/3/4 by passage length (PRD §VIII)
 - [x] tie-breaking: recency-score ties are broken randomly (PRD §VII)
 - [x] compound → character appearances: logged when an already-seen character with matching pinyin is missed (PRD §VII)
+- [ ] neutral-tone entries: the HSK data has 还是 as `hai2 shi0` and 主意 as `zhu3 yi0`, so typing the full tone is graded severe. Decide whether to accept both.
 - [ ] `grade()` commits in several separate sessions, so a crash partway leaves a half-applied grade
 - [ ] `data/seed.py` is not safe to re-run: it duplicates the whole `hsk_vocab` table
 - [ ] per-word queries in `compute_recency_scores()` and `seed_claude_triples()`
@@ -62,7 +60,6 @@ Then: **no new features until it has been used for two weeks.** The clock starts
 - [x] frontier / other-encountered split and prompt rows (`get_elligible_ids()`)
 - [x] segmenter rewrite: FMM/BMM choice, hallucinated and not-encountered checks, `gen_pinyin` retired
 - [x] test suites for all of the above except the S1 builder
-- partial: `fpg_orchestrator()` calls selection and the segmenter, but on a hardcoded poem
 
 ## Deferred
 Nothing here starts before the two-week usage period ends.
@@ -77,8 +74,7 @@ Nothing here starts before the two-week usage period ends.
 - decoding-cost ordering: rank new words by how many unknown characters/readings they add (学生 is nearly free if 学 and 生 are known). Open question: prefer low cost or high cost? Computed at selection time, not stored.
 
 **Cleanup**
-- point the segmenter at S1's keys instead of `HSK_VOCAB`, so the two can't drift (word sets are identical today)
-- split selection and resolution out of `generation.py` into their own modules (PRD §XIV)
-- segmenter returns errors as data instead of raising them (PRD §VIII.C)
+- point the segmenter's fallback at S1's keys instead of `HSK_VOCAB`, so the two can't drift (word sets are identical today)
+- split selection out of `generation.py` into its own module (PRD §XIV)
 
 **Later phases:** see PRD §XVIII.

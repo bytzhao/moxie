@@ -62,11 +62,13 @@
 - December 30th, 2026: changed the project's goal from learning full-stack development to getting a working, deployed app for personal use (Sections I, III, IV, VI, VIII, XIV–XVIII, XIX):
     - I'm now focused on physics and computational science, so writing nearly everything myself is no longer the point. I still want to use Moxie. Claude Code now writes most of the implementation, and I oversee it at the module level.
     - success and kill criteria revised: the "learning" kill criterion and the passed end-of-September deadline are retired, along with the contribution-frequency and SWE-skills goals. The retention criterion stays.
-    - milestones reordered around a first usable version, starting with a 20-passage experiment. Until its results are in, the retry, ID-resolution and reprompt design in Section VIII.C is provisional. The design itself is unchanged.
+    - milestones reordered around a first usable version, starting with a 20-passage experiment. The retry, ID-resolution and reprompt design in Section VIII.C was provisional until its results came in (see below).
     - the live caret and keystroke color-coding are deferred.
     - umlaut input clarified (Section X): `v` and `ü` are both correct ways to type ü; `u` is the slight error.
     - per-prompt budget set for passage generation (Section XV).
     - a character inside a compound is now logged as an appearance only when the user misses it and has already encountered it on its own (Section VII). Previously every compound appearance was to be logged.
+    - FPG pipeline settled after the 20-passage experiment (Sections VIII.C, XIV, XIX.7): passages are segmented with known words first, ambiguous readings are resolved in one blind request, and an invalid passage is replaced by one fresh attempt instead of being edited.
+    - `passages` gains a `passage_text` column, since the answer key can't rebuild the passage with its punctuation.
     - no other grading, CSM, word-selection or schema rules changed.
 
 ## I. Content & Objectives
@@ -264,7 +266,7 @@ Structures are either **static** (identical for every user, derived from the glo
 **Eligible strings are not stored.** Whether a string has any eligible reading is computed on the fly: look up the unit in S1 and test whether any candidate ID is in $E$. This avoids a third per-FPG structure that would have to stay consistent with P1/P2.
 
 ### VIII.C Pipeline
-> **Provisional (December 30th, 2026):** step 5 (ID resolution), step 6 (ID-level validation), the retry loop, its conversation state and the edit prompts are designed but not built. The 20-passage experiment (Section XVI) will decide how much of them is needed. Some way of mapping units to vocab IDs is required regardless, since the answer key is stored as vocab IDs (Section IX).
+> **Settled December 30th, 2026** after the 20-passage experiment (Section XIX.7) and built as described below. The earlier edit-prompt retry design was dropped.
 
 **Step 1: frontier selection.** $M$ new IDs are drawn (Section VIII above), filling P3. The top $N - M$ encountered IDs by descending $R$ fill the rest of P1. All remaining encountered IDs form P2.
 
@@ -274,11 +276,15 @@ Structures are either **static** (identical for every user, derived from the glo
 
 `Given ONLY the vocabulary listed here, generate a [insert length range] [Simplified/Traditional] Mandarin character text as a pinyin decoding exercise for an English-speaking Mandarin student. Each word is listed with its pinyin reading and, where given, its part of speech; use each word ONLY in that reading and sense. The second list contains "frontier" words that MUST be MOSTLY included in the passage (at LEAST [insert minimum value]), while the first list contains words the user already knows - these can be used WHENEVER appropriate. Do NOT under ANY CIRCUMSTANCES use any vocabulary, reading or sense that is not in one of these two lists, at ANY POINT in the passage. This passage should be formatted with NO SPACES.`
 
-**Step 4: segmentation + string-level validation.** The output is quickly scanned for length. The segmenter is a **pure** module: it never touches the DB, and it receives everything it needs as arguments (the passage, S1, and the eligible set $E$). Punctuation and whitespace are **not** stripped: each such character becomes its own unit in the segmentation and is skipped by the string-level checks below. Latin letters and digits are never valid in a passage, so they are flagged as hallucinated like any non-HSK character. The self-written Bidirectional Maximum Matching (BiMM) segmenter then runs Forward (FMM) and Backward (BMM) maximum matching against the *whole* HSK 3.0 word list. For each unit $u$ of a segmentation:
+**Step 4: segmentation + string-level validation.** The segmenter is a **pure** module: it never touches the DB, and it receives everything it needs as arguments (the passage, S1, and the eligible words $E$). Punctuation and whitespace become their own units and are skipped by the checks below. Latin letters and digits are never valid in a passage. Passage length is not enforced: all 20 trial passages were in range.
+
+The segmenter first runs Forward (FMM) and Backward (BMM) maximum matching against **only the words in $E$**. If at least one direction covers the whole passage, the passage is accepted. An unseen compound whose parts are all known is therefore split into its parts: 拿走 becomes 拿 + 走, and is graded that way. (*Known cost:* if such a compound is read differently from its parts, the answer key can be wrong.)
+
+If neither direction covers the passage, it is rejected, and matching against the *whole* HSK 3.0 word list decides what to report. For each unit $u$:
 - (a) **Hallucinated:** $u \notin$ S1.
 - (b) **Not encountered (word level):** $u \in$ S1, but no candidate ID of $u$ is in $E$. The user has never seen this string in *any* reading.
 
-**FMM vs. BMM is decided here, inside the segmenter**, so exactly one segmentation leaves step 4. When FMM and BMM differ, they are compared in order:
+**FMM vs. BMM is decided here, inside the segmenter**, so exactly one segmentation leaves step 4. When both cover the passage, criteria 2–4 below pick one. Criterion 1 applies to the whole-list pass. When FMM and BMM differ, they are compared in order:
 1. validity: if exactly one segmentation passes (a) and (b), it wins. If both fail, the passage is rejected and the error reported is chosen by **type first, then count**: a not-encountered (b) segmentation outranks a hallucinated (a) one; if both fail with the same type, the one with fewer offending units is reported (ties → BMM);
 2. fewer units;
 3. fewer single-character units;
@@ -286,9 +292,9 @@ Structures are either **static** (identical for every user, derived from the glo
 
 Criteria 2–4 are the standard BiMM heuristic and apply only when both segmentations pass. Criterion 1 ranks by error type before count because hallucination is segmentation-dependent: FMM and BMM match against the same word list, so a character is flagged as hallucinated only when *that* segmentation failed to cover it with an HSK unit. If the other segmentation covers every character (and fails only on (b)), the passage contains no truly hallucinated character, so the not-encountered report is the more accurate one. None of the criteria needs ID resolution or a model call.
 
-These checks are **reject-only**. Passing (b) means only that *some* reading of $u$ is eligible, not that the one used is. No frontier check happens here: frontier membership is per ID, so it can't be counted until step 5. **If any unit fails (a) or (b), the attempt stops here**: steps 5–6 are skipped, so no resolution call is spent on a passage that is already rejected, and the passage is reprompted immediately.
+These checks are **reject-only**. Passing (b) means only that *some* reading of $u$ is eligible, not that the one used is. No frontier check happens here: frontier membership is per ID, so it can't be counted until step 5. **If any unit fails (a) or (b), the attempt stops here**: steps 5–6 are skipped, so no resolution call is spent on a passage that is already rejected.
 
-**Step 5: ID resolution (provisional).** Each unit is mapped to exactly one vocab ID, using its S1 candidates $C(u)$:
+**Step 5: ID resolution.** Each unit is mapped to exactly one vocab ID, using its S1 candidates $C(u)$:
 1. $|C(u)| = 1$: resolved directly.
 2. All of $C(u)$ share one pinyin (sense-only ambiguity) and exactly one candidate is in $E$: pick it **without** a model call. Safe because a wrong sense cannot change the answer-key pinyin.
 3. Otherwise (candidates differ in pinyin, or several same-pinyin candidates are eligible): queue $u$ for the resolution call. The options are **all of $C(u)$**, not just the eligible ones. Restricting options to eligible candidates would silently force an ineligible usage (很长 `chang2` when only 长 `zhang3` is eligible) into the eligible reading. The result would be a wrong answer key, a correct user answer graded severe, and a spurious demotion.
@@ -301,11 +307,9 @@ All queued units go in **one** call. Each unit's candidates are numbered $1..k$ 
 - Options are listed in a **user-independent order** (ascending `vocab_id`). Eligible readings never come first, since models tend to favor earlier options.
 - Options carry **no labels** such as "known", "frontier" or "target". Each is shown as just pinyin + sense.
 
-Each retry produces a new passage, so each attempt gets its own fresh resolution call (*not yet implemented*):
+Each attempt gets its own fresh resolution call. The request contains the passage, then one numbered question per queued unit with the unit marked 【】 in its surrounding text and its options listed. The reply is a list of option numbers. A wrong count or an out-of-range number fails the attempt. The template is in `llm.py`.
 
-`The following words/chars have multiple possible readings in this passage. For each, reply ONLY with the number of the option that matches its usage in context. [word/char #1] (position [i]): (1) [pinyin] [sense] (2) [pinyin] [sense] ... [word/char #2] ...`
-
-**Step 6: ID-level validation + serialization (provisional).** Done in one pass over the resolved ID sequence, using set membership against P1 and $E$ (O(1) each):
+**Step 6: ID-level validation + serialization.** Done in one pass over the resolved ID sequence, using set membership against P1 and $E$ (O(1) each):
 - (c) **Not encountered (reading/sense level):** resolved ID $\notin E$. The string is known, but this particular (pinyin, sense) entry has never been seen. This is a **separate error type** from (b), and it is reported with the reading used. This is what catches the 很长 case.
 - (d) **Frontier count:** the number of *distinct* resolved IDs in P1 must be at least the tier minimum. It cannot exceed the maximum, since $|P1| = N$. New words count like any other frontier ID and are not separately required. A new word the model leaves out was never shown to the user, so it stays Not Encountered.
 
@@ -313,25 +317,7 @@ Both checks come out of the same pass at no extra cost, so failures are **collec
 
 (*Known risk:* segmentation may not match what the model intended. For example, a single-character frontier word 学 written inside 学生 segments as 学生, so it does not count toward the frontier minimum. How often this happens is unknown until segmentation is tested against real generated passages.)
 
-**Retry loop (provisional).** Steps 4–6 form a stateless validator: it takes a passage and returns valid or a list of errors, and never needs to know about earlier attempts. Validation failures are returned as data, not raised one at a time, so the orchestrator can build a single reprompt from all collected errors. A failing passage is sent back to the model with an *edit* prompt. Whatever comes back is a brand-new passage that reruns steps 4–6 from scratch, including a fresh resolution call. P1–P4 and S1 do not change between attempts.
-
-**Conversation state.** The Messages API is stateless: each request carries the full conversation as a list of alternating `user` / `assistant` turns. The **orchestrator** (`generation.py`) owns this list as a local variable scoped to one FPG request:
-- it starts with the generation prompt;
-- each reply is appended as an `assistant` turn and each edit prompt as a `user` turn, and the whole list is resent;
-- this is what lets an edit prompt ("KEEP the existing ones") refer to the previous passage;
-- the list is discarded when the request returns, since nothing about the exchange needs to persist once a passage validates.
-
-Resolution calls (step 5) are never added to this list. Besides the message list, the only state carried between attempts is the retry count.
-
-If (1) the frontier minimum is not reached (check d), the following prompt is given:
-
-`The number of frontier words is not enough. Edit the passage to include [integer difference] more, while also KEEPING the existing ones. The same rules from above apply for generation.`
-
-If (2) any unit fails checks a–c, the following prompt is given. For (a)/(b) this is sent immediately, since the attempt stopped at step 4. For (c) it is combined with (1) when both fail:
-
-`Vocab unit(s) [list of offending units, with the reading used where relevant] are not in the allowed vocabulary. Diagnose and edit the passage to fix these mistakes. The same rules apply for generation as before.`
-
-Combining only happens at the ID level: (c) and (d) come out of the same pass, so reporting both at once costs nothing and can save a retry from the two-retry budget. String-level failures (a, b) are never combined with (d), because checking (d) would require a resolution call on a passage that is already rejected. If this error loop continues two times with Sonnet failing to remedy the failing passage, FPG is stopped entirely and an error message is communicated back to the user. (*Open:* whether resolution calls count toward the two-retry budget.)
+**Retry.** An attempt fails if step 4, 5 or 6 rejects it, or if the model's reply is unusable (cut off or refused). A failed passage is thrown away and a new one is generated **from scratch** with the same prompt and word lists. After two failed attempts in total, FPG stops and the user sees an error. No conversation is kept between attempts, and there are no edit prompts. Failures are written to the server log with the reason.
 
 **New-word pinyin hints.** After step 6, the hint map is the subset of P3 whose IDs appear in the resolved sequence. Since an ID fixes its reading, the hint pinyin is exactly the reading the user will be graded against. A new word has never been seen by the user, so they just copy the hint while decoding. Hints are sent along with the rendered passage (Section XIII). New words are still graded like any other unit, but their CSM outcome is fixed at Learning +0 (Section XI).
 
@@ -439,10 +425,10 @@ The repo layout is structured as follows:
 1. **`backend/`:** contains (1) Claude-FPG pipeline and (2) the grading & CSM pipeline
     - `main.py` - top-most layer of control
     - `models.py` - bridges gap between Python classes and relational databases 
-    - `llm.py` - **transport + prompt templates only.** Builds each prompt (generation, edit/reprompt, resolution) from plain data passed in, sends a message list, and returns plain data: passage text, or the reply parsed into option numbers. It knows nothing about the pipeline's error types or validation rules. Checking parsed option numbers against the candidates belongs to the resolution module, since only it knows how many options there were.
-    - `generation.py` - **orchestrating layer for FPG only**, mirroring `grading.py`. Calls the modules below in order, owns the retry loop and the per-request message list (Section VIII.C), decides *what* to reprompt from collected errors, and assembles the response to the frontend. It is the only FPG layer, together with the selection module's query, that talks to the DB.
-    - selection module *(working name TBD)* - recency scoring ($T$, $I$, $H$ → $R$), new-word selection, and construction of the per-FPG structures P1–P4 (Section VIII.B)
-    - resolution / validation module *(working name TBD)* - step 5 ID resolution (direct, same-pinyin shortcut, queue for the blind model call), step 6 ID-level checks (c, d), and answer-key serialization
+    - `llm.py` - **transport + prompt templates only.** Builds each prompt (generation, resolution) from plain data passed in, sends it, and returns plain data: passage text, or the reply parsed into option numbers. It knows nothing about the pipeline's error types or validation rules. Checking parsed option numbers against the candidates belongs to the resolution module, since only it knows how many options there were.
+    - `generation.py` - **orchestrating layer for FPG only**, mirroring `grading.py`. Calls the modules below in order, owns the retry (Section VIII.C), and assembles the response to the frontend. It is the only FPG layer, together with the selection module's query, that talks to the DB.
+    - selection module *(currently inside `generation.py`)* - recency scoring ($T$, $I$, $H$ → $R$), new-word selection, and construction of the per-FPG structures P1–P4 (Section VIII.B)
+    - `resolution.py` - step 5 ID resolution (direct, same-pinyin shortcut, queue for the blind model call), step 6 ID-level checks (c, d), and answer-key serialization
     - `segmenter.py` - **pure BiMM module** (step 4): FMM, BMM, the string-level checks (a, b), and the FMM/BMM choice. Takes the passage, S1 and $E$ as arguments; no DB access. Pinyin generation (`gen_pinyin`) is retired, since pinyin now comes from resolved IDs.
     - `grading.py` - broad orchestrator for entire grading pipeline
     - `levenshtein.py` - conducts Levenshtein distance grading
@@ -581,7 +567,7 @@ Each entry records what was decided, why, and what evidence would justify reopen
 4. **Language pipeline:**
     - ***Own maximum-matching segmenter; jieba dropped.*** An HSK list is a dictionary, not a segmenter — can't resolve overlapping matches (中国人民 as 中国+人民 vs 中国人+民). Maximum matching over it is ~40–70 lines, mine, and owns the computational core.
         - **Revisit if:** segmenter error rate proves unworkable — jieba is the fallback.
-    - ***Model emits raw passage plus per-character pinyin; a polyphone table bounds trust.*** Segmentation resolves most polyphony via unique compound readings; the residue — polyphones like 了, 得, 长 — a dictionary can't resolve. Dictionary pinyin applies except in a bounded table (~100 entries), where the model's reading wins.
+    - ***Model emits raw passage plus per-character pinyin; a polyphone table bounds trust.*** *(Superseded October 24th, 2026 by the vocab-ID pipeline, Section VIII.)* Segmentation resolves most polyphony via unique compound readings; the residue — polyphones like 了, 得, 长 — a dictionary can't resolve. Dictionary pinyin applies except in a bounded table (~100 entries), where the model's reading wins.
         - **Revisit if:** the table grows unmaintainable, or model pinyin proves unreliable on polyphones.
     - ***No dedicated function-word allowlist; HSK coverage plus baseline calibration already handles it.*** 的, 了, 是, 不, 我 and nearly every other common grammatical particle are individual entries in the HSK 3.0 list already, confirmed directly against `hsk30.txt` — the sole gap being 呗, which is simply left out of the AVD entirely rather than special-cased. Combined with baseline calibration (bulk-assigning at-or-below-level words to Familiar/Learning at seed time), these words are marked encountered before FPG ever runs, under the standing assumption that phase-1 usage always starts with real vocabulary momentum (>150 encountered words) rather than a true cold start. A dedicated allowlist mechanism would only earn its keep for a genuinely new user with near-empty AVD history — deferred along with general new-user onboarding.
         - **Revisit if:** cold-start onboarding for a user without existing momentum gets built, or a future gap word (beyond 呗) turns out to be both missing from HSK and load-bearing for basic sentence formation.
@@ -623,7 +609,13 @@ Each entry records what was decided, why, and what evidence would justify reopen
     - ***Claude Code writes most of the code; I decide behavior and review at the module level.*** Supersedes "I write the code" in entry 6. Because Claude now writes both the code and its tests, expected test values come from this PRD, and logic changes come with concrete input → output examples I can check.
         - **Revisit if:** I can no longer explain what a module does or why, or behavior bugs reach real use despite passing tests and my review.
     - ***Measure before building the full validation pipeline.*** The retry, ID-resolution and reprompt design (Section VIII.C) was written without seeing a real generated passage. About 20 real passages go through the segmenter first.
-        - **Revisit if:** this resolves when the results are in. Record the outcome here.
+        - **Outcome (December 30th, 2026):** 13 of 20 passed. All 7 failures were unseen compounds made entirely of known words (拿走, 穿着, 不难). No passage used a non-HSK character, and all 20 would pass when split using known words only. 19 of 20 contained a word with several known readings.
+    - ***Segment with known words first; use the whole HSK list only to explain a rejection.*** Matching the whole list rejected 35% of trial passages, 6 of 10 over 100 characters, for ordinary phrases. Replaces the whole-list matching settled on October 25th.
+        - **Revisit if:** answer keys turn out wrong for unseen compounds, or real use shows too many split oddly.
+    - ***Ambiguous readings are resolved by the model in one blind request; no default-reading table.*** 13 of 75 ambiguous cases in the trial needed context (重听 `chong2`). The request gave the right reading every time in Claude Code's read-through of the results, at about \$0.003 per passage.
+        - **Revisit if:** real use turns up wrong readings in the answer key.
+    - ***A failed passage is regenerated once from scratch, not edited.*** With known-word segmentation no trial passage would have failed, so a conversation-based edit loop isn't worth its complexity.
+        - **Revisit if:** the server log shows retries on more than about 1 in 10 passages.
     - ***First usable version has a plain UI; live caret and keystroke color-coding are deferred.*** The loop works without them. The cursor decisions in entry 2 still apply when the caret is built.
         - **Revisit if:** the two-week usage period shows that losing my place in the passage makes the app hard to use.
     - ***No new features until two weeks of use after the first usable version ships.*** The retention kill criterion (Section III) should be tested on the basic loop before more is built on it.
