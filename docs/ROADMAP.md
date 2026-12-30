@@ -33,7 +33,7 @@ Scope of the items marked † depends on the experiment.
 - [x] umlaut: `v` and `ü` are both correct, `u` is a slight error (PRD §X)
 - [x] new-word cap: 1/2/3/4 by passage length (PRD §VIII)
 - [x] tie-breaking: recency-score ties are broken randomly (PRD §VII)
-- [x] compound → character appearances: logged for already-seen characters with matching pinyin (PRD §VII)
+- [x] compound → character appearances: logged when an already-seen character with matching pinyin is missed (PRD §VII)
 - [ ] `grade()` commits in several separate sessions, so a crash partway leaves a half-applied grade
 - [ ] `data/seed.py` is not safe to re-run: it duplicates the whole `hsk_vocab` table
 - [ ] per-word queries in `compute_recency_scores()` and `seed_claude_triples()`

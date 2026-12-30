@@ -513,8 +513,10 @@ def test_fetch_passage_errors(
 # ---------------
 # Compound -> Character Appearances (PRD §VII)
 # ---------------
-# Characters inside a compound are logged when they are also standalone vocab units with
-# the same pinyin that the user has already seen. Correct = 1, slight = 0.5, severe = 0.
+# A character MISSED inside a compound is logged when it is also a standalone vocab unit
+# with the same pinyin that the user has already seen. Correct characters are not logged:
+# recognizing one in context isn't evidence of knowing it alone.
+# Correct = 1, slight = 0.5, severe = 0.
 @pytest.mark.parametrize(
     "answer_key, user_passage, guo_tier, guo_pinyin, expected_scores",
     [
@@ -523,8 +525,8 @@ def test_fetch_passage_errors(
             "zhong1 guo2",
             StatusTier.FAMILIAR,
             "guo2",
-            {1: 1, 2: 1},
-            id="correct char logged",
+            {1: 1},
+            id="correct char not logged",
         ),
         pytest.param(
             "1",
@@ -544,10 +546,10 @@ def test_fetch_passage_errors(
         ),
         pytest.param(
             "1",
-            "zhong1 guo2",
+            "zhong1 bu2",
             StatusTier.FAMILIAR,
             "guo4",
-            {1: 1},
+            {1: 0.5},
             id="different pinyin not logged",
         ),
         pytest.param(
@@ -556,7 +558,15 @@ def test_fetch_passage_errors(
             StatusTier.FAMILIAR,
             "guo2",
             {1: 0.5, 2: 0.5},
-            id="char also appears alone: one averaged row",
+            id="missed in compound, right alone: one averaged row",
+        ),
+        pytest.param(
+            "1,2",
+            "zhong1 guo2 bu2",
+            StatusTier.FAMILIAR,
+            "guo2",
+            {1: 1, 2: 0},
+            id="right in compound, missed alone: compound ignored",
         ),
     ],
 )
