@@ -1,24 +1,48 @@
 """
 FUNCTIONALITY: FPG orchestrator.
     1. computes recency scores & picks frontier words (DB - read)
-    2. builds the prompt by calling llm.py
-    3. calls segmentation & pinyin pipeline
+    2. builds the prompt and generates a passage by calling llm.py
+    3. segments the passage & resolves every unit to a vocab ID; retries once if invalid
     4. writes to passages table (DB - write)
 """
 
+import logging
+from dataclasses import dataclass
 from datetime import datetime
 from functools import cache
 from math import exp
 from random import choice, random
 from types import MappingProxyType
 
+import anthropic
 from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
-from backend.models import Appearances, HskVocabulary, UserVocab
+from backend import llm
+from backend.models import (
+    Appearances,
+    HskVocabulary,
+    Passages,
+    PassageState,
+    UserVocab,
+)
+from backend.resolution import (
+    InvalidChoicesError,
+    apply_choices,
+    assign_ids,
+    find_problems,
+)
 from backend.schemas import ClaudeVocabTriple, RecencyScore, StatusTier, VocabTriple
-from backend.segmenter import HallucinatedWordsError, NotEncounteredWordsError, bimm
+from backend.segmenter import (
+    HallucinatedWordsError,
+    NotEncounteredWordsError,
+    segment_passage,
+)
 from data.db import SessionLocal
+
+logger = logging.getLogger(__name__)
+
+MAX_ATTEMPTS = 2  # one passage, then one fresh retry (PRD §VIII.C)
 
 HIST_MEM_WEIGHT = 0.8
 DENSITY_PASSAGE_WINDOW = 50
@@ -47,6 +71,14 @@ TIME_PRESSURE_LAMBDAS = {
 }
 
 
+class InvalidPassageError(Exception):
+    """Raised when a segmented passage fails the ID-level checks."""
+
+
+class PassageGenerationError(Exception):
+    """Raised when every attempt at generating a passage failed validation."""
+
+
 class IdNotFoundError(Exception):
     """Exception raised when any function encounters caller-given vocab ID that DNE in the DB."""
 
@@ -58,8 +90,7 @@ class IdNotFoundError(Exception):
 # static char -> ID, py, sense triple
 @cache
 def load_hsk_triples_dict(s_maker: sessionmaker):
-    # key: char
-    # value: tuple of VocabTriples
+    """Parses DB as ground-truth HSK Vocab; generates static word -> readings (VocabTriples) dict."""
     hsk_triples_dict = {}
 
     # parse HskVocabulary table
@@ -86,51 +117,106 @@ def load_hsk_triples_dict(s_maker: sessionmaker):
 # ----------------------
 # FPG Orchestrator
 # ----------------------
-def fpg_orchestrator(passage_len: tuple[int, int], user_id: int):
-    # 1) TODO: ID Selection & Recency Scoring
-    # cache the static HSK triples dictionary
-    hsk_triples_dict = load_hsk_triples_dict(SessionLocal)
+@dataclass
+class GeneratedPassage:
+    """Everything the frontend needs to show a new passage. Never includes the answer key."""
 
-    # TODO: decide whether timestamp is passed by main or generated here (for now, gen here)
-    current_time = datetime.now()
+    passage_id: int
+    rendered_text: str
+    char_count: int
+    new_word_hints: dict[str, str]
 
-    # calculate frontier min & max
+
+def fpg_orchestrator(
+    passage_len: tuple[int, int],
+    user_id: int,
+    client: anthropic.Anthropic | None = None,
+    s_maker: sessionmaker = SessionLocal,
+) -> GeneratedPassage:
+    """Selects words, has Claude write a passage, validates it, and saves it with its answer key."""
+    client = client or anthropic.Anthropic()
+    hsk_triples_dict = load_hsk_triples_dict(s_maker)
+
+    # 1) ID Selection & Recency Scoring
     frontier_min, frontier_max = FRONTIER_ALLOWANCE[passage_len]
-    new_words_max = NEW_WORDS_MAX[passage_len]
-
-    # calculate recency scores & elligible units
-    new_ids_set, frontier_triple_dict, other_encountered_triple_dict = (
-        get_elligible_ids(
-            user_id, current_time, frontier_max, new_words_max, SessionLocal
-        )
+    new_ids, frontier, known = get_elligible_ids(
+        user_id, datetime.now(), frontier_max, NEW_WORDS_MAX[passage_len], s_maker
+    )
+    prompt = llm.build_generation_prompt(
+        [known[id] for id in sorted(known)],
+        [frontier[id] for id in sorted(frontier)],
+        passage_len,
+        frontier_min,
     )
 
-    # TODO: prompt Claude for passage (hardcoded for now)
-    str_passage = "床前明月光，疑是地上霜。举头望明月，低头思故乡。"
-
-    # 2) Segmentation
-    # return list of strs, each a unit OR punctuation OR space
-    try:
-        seg_passage = bimm(
-            str_passage,
-            frontier_triple_dict,
-            other_encountered_triple_dict,
-            hsk_triples_dict,
+    # 2) Generate & Validate; a failed passage is thrown away and written from scratch
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            text = llm.generate_passage(client, prompt)
+            vocab_ids = resolve_passage(
+                client, text, frontier, known, hsk_triples_dict, frontier_min
+            )
+            break
+        except HallucinatedWordsError as e:
+            reason = f"non-HSK characters {e.halluc_words_list}"
+        except NotEncounteredWordsError as e:
+            reason = f"unseen words {e.unlearned_words_list}"
+        except (InvalidPassageError, InvalidChoicesError, llm.NoUsableReplyError) as e:
+            reason = str(e)
+        logger.warning(
+            "Passage attempt %d/%d failed: %s", attempt, MAX_ATTEMPTS, reason
         )
-    # TODO: pass error to Claude properly
-    # contains hallucinated/non-HSK words
-    except HallucinatedWordsError as e:
-        return e.halluc_words_list
-    # contains words not encountered yet
-    except NotEncounteredWordsError as e:
-        return e.unlearned_words_list
+    else:
+        raise PassageGenerationError(reason)
 
-    # 3) TODO: ID serialization
+    # 3) Save & Package
+    passage_id = save_passage(user_id, text, vocab_ids, s_maker)
+    words = frontier | known
+    return GeneratedPassage(
+        passage_id=passage_id,
+        rendered_text=text,
+        char_count=sum(len(words[id].chars) for id in vocab_ids),
+        new_word_hints={
+            words[id].chars: words[id].pinyin for id in vocab_ids if id in new_ids
+        },
+    )
 
-    # 4) TODO: Final Checks (frontier count & not-encountered words)
 
-    # 5) TODO: Package return var (returning func's not-used vals as placeholder)
-    return seg_passage, new_ids_set
+def resolve_passage(
+    client: anthropic.Anthropic,
+    text: str,
+    frontier: dict[int, ClaudeVocabTriple],
+    known: dict[int, ClaudeVocabTriple],
+    hsk_triples_dict: MappingProxyType,
+    frontier_min: int,
+) -> list[int]:
+    """Passage text -> validated vocab IDs in order. Raises if the passage can't be used."""
+    eligible_ids = frontier.keys() | known.keys()
+
+    units = segment_passage(text, frontier, known, hsk_triples_dict)
+    resolved, ambiguous = assign_ids(units, hsk_triples_dict, eligible_ids)
+    choices = llm.resolve_readings(client, units, ambiguous) if ambiguous else []
+    vocab_ids = apply_choices(resolved, ambiguous, choices)
+
+    problems = find_problems(vocab_ids, eligible_ids, frontier.keys(), frontier_min)
+    if problems:
+        raise InvalidPassageError("; ".join(problems))
+    return vocab_ids
+
+
+def save_passage(
+    user_id: int, text: str, vocab_ids: list[int], s_maker: sessionmaker
+) -> int:
+    with s_maker() as session:
+        passage = Passages(
+            user_id=user_id,
+            state=PassageState.SENT_TO_USER,
+            answer_key=",".join(map(str, vocab_ids)),
+            passage_text=text,
+        )
+        session.add(passage)
+        session.commit()
+        return passage.passage_id
 
 
 # ----------------------

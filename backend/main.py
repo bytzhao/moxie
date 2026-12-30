@@ -4,12 +4,20 @@ Main FastAPI app that defines the HTTP routes and which files are responsible fo
 - immediately computes timestamp once user response has been received
 """
 
+import logging
 from datetime import datetime
+from typing import Literal
 
+import anthropic
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel
 
 from backend.csm import CSMUpdate
+from backend.generation import (
+    GeneratedPassage,
+    PassageGenerationError,
+    fpg_orchestrator,
+)
 from backend.grading import (
     PassageAlreadyGradedError,
     PassageNotFoundError,
@@ -19,11 +27,25 @@ from backend.grading import (
 )
 from backend.schemas import VocabUnit
 
+logger = logging.getLogger(__name__)
+
 # instantiates ASGI app that handles uvicorn requests to routing table -> backend funcs
 moxie = FastAPI()
 
 # TODO: replace with auth
 USER_ID = 1
+
+
+PASSAGE_LENGTHS = {
+    "30-50": (30, 50),
+    "50-100": (50, 100),
+    "100-150": (100, 150),
+    "150-250": (150, 250),
+}
+
+
+class PassageRequest(BaseModel):
+    passage_length: Literal["30-50", "50-100", "100-150", "150-250"]
 
 
 # Pydantic model contracts for grading pipeline I/O
@@ -41,6 +63,25 @@ class GradeResponse(BaseModel):
 @moxie.get("/api/health")
 async def get_health():
     return {"status": "OK"}
+
+
+@moxie.post("/api/fpg")
+def generate_user_passage(passage_req: PassageRequest) -> GeneratedPassage:
+    try:
+        return fpg_orchestrator(PASSAGE_LENGTHS[passage_req.passage_length], USER_ID)
+    except PassageGenerationError as err:
+        # 502 bad gateway: Claude answered, but no attempt was usable
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Couldn't generate a valid passage. Please try again.",
+        ) from err
+    except anthropic.AnthropicError as err:
+        # 503 service unavailable: rejected key, no credit, rate limit, network...
+        logger.exception("Claude request failed")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Couldn't reach Claude. See the server log for details.",
+        ) from err
 
 
 @moxie.post("/api/grade")
