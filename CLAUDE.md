@@ -49,6 +49,6 @@ Keep the current stack; switching would only slow things down.
 ## V. Current Phase
 Building the first usable version: generate passage → type pinyin → submit → see results → vocab profile updates.
 - **Done (not merged):** the whole loop works in the browser locally: `POST /api/fpg`, `POST /api/grade`, and the three plain pages.
-- **Next:** the pre-use fixes in the roadmap, then deployment.
+- **Next:** deployment (roadmap §5).
 - **Deferred:** live caret and keystroke color-coding. The first UI is plain and clean.
 - **After it ships:** no new features until I've used it for two weeks.

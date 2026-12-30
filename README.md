@@ -119,8 +119,8 @@ Each generated passage calls the Claude API and costs a few cents.
 - [x] Word selection, recency scoring and segmentation
 - [x] 20-passage experiment and Claude passage generation
 - [x] Plain generate / decode / results pages
-- [ ] **Next:** fixes before real use
-- [ ] Deployment for personal use
+- [x] Fixes before real use
+- [ ] **Next:** deployment for personal use
 
 After that, no new features until the app has had two weeks of real use. A live typing cursor and other extras are deferred.
 

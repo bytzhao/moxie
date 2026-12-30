@@ -26,17 +26,19 @@
 - [x] `decode.html`: passage, text input, Submit
 - [x] `results.html`: color-coded answer vs. key, promotions and demotions
 
-### 4. Fix before real use (next)
+### 4. Fix before real use
 - [x] umlaut: `v` and `ü` are both correct, `u` is a slight error (PRD §X)
 - [x] new-word cap: 1/2/3/4 by passage length (PRD §VIII)
 - [x] tie-breaking: recency-score ties are broken randomly (PRD §VII)
 - [x] compound → character appearances: logged when an already-seen character with matching pinyin is missed (PRD §VII)
 - [x] neutral tones: the character's full tone is accepted too (PRD §X)
+- [x] 儿 endings: `er0` and `er2` are accepted for `r0` (PRD §X)
+- [x] live syllable count while typing
 - [x] `grade()` saves everything in one transaction, so a crash partway leaves the passage ungraded and the profile untouched
 - [x] `data/seed.py` refuses to run on a database that is already seeded
 - [x] word selection reads all words in a few queries instead of one or two per word
 
-### 5. Deploy
+### 5. Deploy (next)
 - [ ] choose a host, how access is restricted, and where the SQLite file lives and is backed up
 - [ ] deploy
 
@@ -66,7 +68,7 @@ Nothing here starts before the two-week usage period ends.
 
 **UI**
 - live caret and keystroke color-coding (PRD Decision Log §2)
-- frontend length check before submitting
+- blocking Submit until the length is right (the live syllable count only informs)
 - dashboard, usage history, open vocabulary page (`GET /api/vocab`)
 
 **Word selection**

@@ -66,6 +66,7 @@
     - the live caret and keystroke color-coding are deferred.
     - umlaut input clarified (Section X): `v` and `ü` are both correct ways to type ü; `u` is the slight error.
     - full tones are accepted where the HSK list has a neutral tone (Section X).
+    - `er0` and `er2` are accepted where the HSK list writes 儿 as `r0` (Section X), and the decoding page shows a live syllable count (Section VIII).
     - per-prompt budget set for passage generation (Section XV).
     - a character inside a compound is now logged as an appearance only when the user misses it and has already encountered it on its own (Section VII). Previously every compound appearance was to be logged.
     - FPG pipeline settled after the 20-passage experiment (Sections VIII.C, XIV, XIX.7): passages are segmented with known words first, ambiguous readings are resolved in one blind request, and an invalid passage is replaced by one fresh attempt instead of being edited.
@@ -326,7 +327,7 @@ Both checks come out of the same pass at no extra cost, so failures are **collec
 
 IMPORTANT: When the user interacts with the prompt, all punctuation and spaces on nonbearing on the real-time tracking mechanism. When the answer is submitted, all except the characters and pinyin are trimmed such that the text is in the same format as the answer key. The user's text is then parsed character-by-character alongside the answer key and the grading is done. Ultimate CSM promotions and demotions are applied on each *unit* that contains a character with flagged errors.
 
-Immediately following the attempted submission of the user, the length of the pinyin text is immediately evaluated using the real-time tracking mechanism (*deferred; until then the server's length check in `POST /api/grade` does this*) to ensure that an answer for all characters present have been accounted for. If the user has failed to reach the number of characters defined or has typed more than there are in the passage, a brief error will flash and the passage will not be submitted. It may be possible to conduct this screen of analysis entirely in the frontend, before the POST request is even sent through.
+Immediately following the attempted submission of the user, the length of the pinyin text is immediately evaluated using the real-time tracking mechanism (*deferred; until then the server's length check in `POST /api/grade` does this*) to ensure that an answer for all characters present have been accounted for. If the user has failed to reach the number of characters defined or has typed more than there are in the passage, a brief error will flash and the passage will not be submitted. It may be possible to conduct this screen of analysis entirely in the frontend, before the POST request is even sent through. The decoding page shows a live count of finished syllables against the passage length (`92 / 94`), but it only informs: the server makes the check.
 
 (*Note: in the future, it will be prudent to include a UI feature that ensures the "Submit" button is not even activated until the user has finished decoding the entire passage. Likewise, a stopper that inhibits displaying any of the user's text on the screen after all characters have been accounted for, as well as a fun Mac "rejection sound effect", can be considered.*)
 

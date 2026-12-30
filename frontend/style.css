@@ -93,6 +93,9 @@ textarea {
   resize: vertical;
 }
 
+.submit-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+#count { font-variant-numeric: tabular-nums; }
+
 /* results: one column per character, a gap between words */
 .graded { display: flex; flex-wrap: wrap; gap: 1.1rem 0.9rem; margin: 1rem 0; }
 .word { display: flex; gap: 0.3rem; }
