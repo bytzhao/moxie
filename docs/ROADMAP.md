@@ -34,7 +34,7 @@
 - [x] neutral tones: the character's full tone is accepted too (PRD §X)
 - [x] `grade()` saves everything in one transaction, so a crash partway leaves the passage ungraded and the profile untouched
 - [x] `data/seed.py` refuses to run on a database that is already seeded
-- [ ] per-word queries in `compute_recency_scores()` and `seed_claude_triples()`
+- [x] word selection reads all words in a few queries instead of one or two per word
 
 ### 5. Deploy
 - [ ] choose a host, how access is restricted, and where the SQLite file lives and is backed up

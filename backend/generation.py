@@ -7,6 +7,7 @@ FUNCTIONALITY: FPG orchestrator.
 """
 
 import logging
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
 from functools import cache
@@ -391,44 +392,51 @@ def compute_recency_scores(
             .subquery()
         )
 
-        # for each word, calculate # of appearances in passages from above
-        for id in recency_scores:
-            # count row appearances amongst the IDs (assumed 1 appearance logged per passage)
-            num_appearances_query = (
-                select(func.count())
-                .select_from(Appearances)
-                .join(
-                    latest_passage_ids,
-                    Appearances.passage_id == latest_passage_ids.c.passage_id,
-                )
-                .where(Appearances.user_id == user_id, Appearances.vocab_id == id)
+        # count each word's appearances in those passages (1 appearance logged per passage)
+        num_appearances_query = (
+            select(Appearances.vocab_id, func.count())
+            .join(
+                latest_passage_ids,
+                Appearances.passage_id == latest_passage_ids.c.passage_id,
             )
-            num_appearances = session.scalar(num_appearances_query)
+            .where(Appearances.user_id == user_id)
+            .group_by(Appearances.vocab_id)
+        )
+        num_appearances = dict(session.execute(num_appearances_query).tuples().all())
 
-            # calculate density score
-            rel_interact_score = rel_interaction(num_appearances, num_passages)
-
-            # add it to the dict
-            recency_scores[id].rel_interact_pressure = rel_interact_score
+        for id, score in recency_scores.items():
+            score.rel_interact_pressure = rel_interaction(
+                num_appearances.get(id, 0), num_passages
+            )
 
     # 3) Historical Memory (Appearances)
     with s_maker() as session:
-        # parse each ID
-        for id in recency_scores:
-            # query the last 10 (or less) appearances
-            appearances_query = (
-                select(Appearances.memory_score)
-                .where(Appearances.user_id == user_id, Appearances.vocab_id == id)
-                .order_by(Appearances.timestamp.desc())
-                .limit(10)
+        # number each word's appearances from newest to oldest, and keep the last 10 (or less)
+        ranked = (
+            select(
+                Appearances.vocab_id,
+                Appearances.memory_score,
+                func.row_number()
+                .over(
+                    partition_by=Appearances.vocab_id,
+                    order_by=Appearances.timestamp.desc(),
+                )
+                .label("age_rank"),
             )
-            memory_scores_list = list(session.scalars(appearances_query).all())
+            .where(Appearances.user_id == user_id)
+            .subquery()
+        )
+        last_10_query = (
+            select(ranked.c.vocab_id, ranked.c.memory_score)
+            .where(ranked.c.age_rank <= 10)
+            .order_by(ranked.c.vocab_id, ranked.c.age_rank)
+        )
+        memory_scores = defaultdict(list)
+        for vocab_id, memory_score in session.execute(last_10_query):
+            memory_scores[vocab_id].append(memory_score)
 
-            # otherwise, calculate historical memory score
-            hist_mem_score = hist_memory(memory_scores_list)
-
-            # add score to this vocab unit
-            recency_scores[id].hist_memory = hist_mem_score
+        for id, score in recency_scores.items():
+            score.hist_memory = hist_memory(memory_scores.get(id, []))
 
     # 4) calculate & input full scores
     for id, score_triple in recency_scores.items():
@@ -522,29 +530,26 @@ def select_frontier(
 # ----------------------
 def seed_claude_triples(id_set: set, s_maker: sessionmaker):
     """Generically takes set of vocab IDs & generates a dict mapping them to Claude triples by reading HskVocabulary."""
-    claude_triples_dict: dict[int, ClaudeVocabTriple] = {}
-
     with s_maker() as session:
-        # parse IDs
-        for id in id_set:
-            # map ID to chars, py, sense triples
-            claude_triple_query = (
-                select(
-                    HskVocabulary.simp_man_word,
-                    HskVocabulary.pinyin,
-                    HskVocabulary.sense,
-                )
-                .select_from(HskVocabulary)
-                .where(HskVocabulary.vocab_id == id)
-            )
-            row = session.execute(claude_triple_query).first()
+        rows = session.execute(
+            select(
+                HskVocabulary.vocab_id,
+                HskVocabulary.simp_man_word,
+                HskVocabulary.pinyin,
+                HskVocabulary.sense,
+            ).where(HskVocabulary.vocab_id.in_(id_set))
+        ).all()
 
-            # if ID doesn't exist, raise
-            if row is None:
-                raise IdNotFoundError(id)
+    claude_triples_dict = {
+        row.vocab_id: ClaudeVocabTriple(
+            chars=row.simp_man_word, pinyin=row.pinyin, sense=row.sense
+        )
+        for row in rows
+    }
 
-            claude_triples_dict[id] = ClaudeVocabTriple(
-                chars=row.simp_man_word, pinyin=row.pinyin, sense=row.sense
-            )
+    # if any ID doesn't exist, raise
+    for id in id_set:
+        if id not in claude_triples_dict:
+            raise IdNotFoundError(id)
 
     return claude_triples_dict
