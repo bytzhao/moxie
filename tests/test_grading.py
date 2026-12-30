@@ -508,3 +508,111 @@ def test_fetch_passage_errors(
 
     with pytest.raises(expected_exception):
         fetch_passage(requested_passage_id, requested_user_id)
+
+
+# ---------------
+# Compound -> Character Appearances (PRD §VII)
+# ---------------
+# Characters inside a compound are logged when they are also standalone vocab units with
+# the same pinyin that the user has already seen. Correct = 1, slight = 0.5, severe = 0.
+@pytest.mark.parametrize(
+    "answer_key, user_passage, guo_tier, guo_pinyin, expected_scores",
+    [
+        pytest.param(
+            "1",
+            "zhong1 guo2",
+            StatusTier.FAMILIAR,
+            "guo2",
+            {1: 1, 2: 1},
+            id="correct char logged",
+        ),
+        pytest.param(
+            "1",
+            "zhong1 bu2",
+            StatusTier.FAMILIAR,
+            "guo2",
+            {1: 0.5, 2: 0},
+            id="wrong char logged",
+        ),
+        pytest.param(
+            "1",
+            "zhong1 bu2",
+            StatusTier.NOT_ENCOUNTERED,
+            "guo2",
+            {1: 0.5},
+            id="unseen char not logged",
+        ),
+        pytest.param(
+            "1",
+            "zhong1 guo2",
+            StatusTier.FAMILIAR,
+            "guo4",
+            {1: 1},
+            id="different pinyin not logged",
+        ),
+        pytest.param(
+            "1,2",
+            "zhong1 bu2 guo2",
+            StatusTier.FAMILIAR,
+            "guo2",
+            {1: 0.5, 2: 0.5},
+            id="char also appears alone: one averaged row",
+        ),
+    ],
+)
+def test_compound_char_appearances(
+    test_session_factory,
+    answer_key,
+    user_passage,
+    guo_tier,
+    guo_pinyin,
+    expected_scores,
+):
+    with test_session_factory() as session:
+        session.add(
+            Users(
+                user_id=USER_ID,
+                user_name="Stephen Dedalus",
+                user_email="sdedalus@gmail.com",
+                created_time=TEST_TIMESTAMP,
+            )
+        )
+        for vid, word, py in [(1, "中国", "Zhong1guo2"), (2, "国", guo_pinyin)]:
+            session.add(
+                HskVocabulary(
+                    vocab_id=vid,
+                    simp_man_word=word,
+                    pinyin=py,
+                    hsk_level="1",
+                    trad_man_word="-",
+                    sense="",
+                )
+            )
+        session.flush()
+        for vid, tier in [(1, StatusTier.FAMILIAR), (2, guo_tier)]:
+            session.add(
+                UserVocab(
+                    user_id=USER_ID,
+                    vocab_id=vid,
+                    status_tier=tier,
+                    points=0,
+                    last_encounter_time=TEST_TIMESTAMP,
+                )
+            )
+        session.add(
+            Passages(
+                passage_id=PASSAGE_ID,
+                user_id=USER_ID,
+                state=PassageState.SENT_TO_USER,
+                answer_key=answer_key,
+            )
+        )
+        session.commit()
+
+    grade(PASSAGE_ID, user_passage, USER_ID, TEST_TIMESTAMP)
+
+    with test_session_factory() as session:
+        rows = session.execute(
+            select(Appearances.vocab_id, Appearances.memory_score)
+        ).all()
+    assert {row.vocab_id: row.memory_score for row in rows} == expected_scores

@@ -123,10 +123,20 @@ def compute_new_status(
 
 
 # ---------------------
-# Find Ind. Chars to Demote
+# Find Ind. Chars in Compounds
 # ---------------------
 def find_ind_chars_demote(vocab_error_list: list[VocabUnit], user_id: int):
-    """Parses Levenshtein-passed list[VocabUnit] and creates separate list[VocabUnit] for individual chars demoted."""
+    """Subset of find_ind_chars() that the user got wrong, i.e. the chars to demote."""
+    return [
+        ind_char
+        for ind_char in find_ind_chars(vocab_error_list, user_id)
+        if ind_char.error_type != (PinyinError.CORRECT,)
+    ]
+
+
+def find_ind_chars(vocab_error_list: list[VocabUnit], user_id: int):
+    """Finds each compound's chars that are also standalone vocab units (same pinyin) the user has already seen.
+    Returns one single-char VocabUnit per occurrence, carrying that char's grade within the compound."""
     ind_chars_error_list = []
 
     # open a session to query individual characters
@@ -136,8 +146,8 @@ def find_ind_chars_demote(vocab_error_list: list[VocabUnit], user_id: int):
             for char, py, error in zip(
                 vocab_unit.chars, vocab_unit.pinyin, vocab_unit.error_type, strict=True
             ):
-                # if (1) error WASN'T made on this char or (2) this is already indiv char, keep going
-                if error == PinyinError.CORRECT or len(vocab_unit.chars) == 1:
+                # if this is already indiv char, keep going
+                if len(vocab_unit.chars) == 1:
                     continue
 
                 # try to find this char in the vocab (same char AND same pinyin)

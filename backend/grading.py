@@ -40,7 +40,7 @@ from re import findall
 
 from sqlalchemy import select
 
-from backend.csm import csm, find_ind_chars_demote
+from backend.csm import csm, find_ind_chars, find_ind_chars_demote
 from backend.levenshtein import levenshtein, trim_and_seg
 from backend.models import Appearances, HskVocabulary, Passages, PassageState
 from backend.schemas import VocabErrorGroup, VocabUnit
@@ -135,12 +135,14 @@ def grade(
     # (2) Levenshtein Distance Grading
     vocab_error_list = levenshtein(user_passage, vocab_error_list)
 
-    # (3) Generate Individual Chars to Demote
+    # (3) Find Already-Seen Individual Chars Inside Compounds
+    # all of them are logged as appearances, but only the wrong ones are demoted
+    ind_chars = find_ind_chars(vocab_error_list, user_id)
     ind_chars_demote = find_ind_chars_demote(vocab_error_list, user_id)
 
     # (3.5) Condense List for Appearances + CSM
     # maps vocab_id -> a VocabErrorGroup (tuple of chars + list of all error occurrences)
-    condensed_vocab_error_dict = condense_vocab_errors(vocab_error_list)
+    condensed_vocab_error_dict = condense_vocab_errors(vocab_error_list + ind_chars)
 
     # (4) Log New Appearances
     log_appearances(condensed_vocab_error_dict, passage_id, timestamp, user_id)
