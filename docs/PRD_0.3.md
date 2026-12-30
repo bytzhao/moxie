@@ -59,6 +59,14 @@
 - October 27th, 2026: revised segmenter input handling and the FMM/BMM error tie-break (Section VIII.C step 4):
     - punctuation and whitespace are no longer stripped; each is its own unit and is skipped by the string-level checks. Latin letters and digits are flagged as hallucinated.
     - when both segmentations fail, the reported error is chosen by type first (not-encountered outranks hallucinated), then by count, since hallucination is segmentation-dependent.
+- December 30th, 2026: changed the project's goal from learning full-stack development to getting a working, deployed app for personal use (Sections I, III, IV, VI, VIII, XIV–XVIII, XIX):
+    - I'm now focused on physics and computational science, so writing nearly everything myself is no longer the point. I still want to use Moxie. Claude Code now writes most of the implementation, and I oversee it at the module level.
+    - success and kill criteria revised: the "learning" kill criterion and the passed end-of-September deadline are retired, along with the contribution-frequency and SWE-skills goals. The retention criterion stays.
+    - milestones reordered around a first usable version, starting with a 20-passage experiment. Until its results are in, the retry, ID-resolution and reprompt design in Section VIII.C is provisional. The design itself is unchanged.
+    - the live caret and keystroke color-coding are deferred.
+    - umlaut input clarified (Section X): `v` and `ü` are both correct ways to type ü; `u` is the slight error.
+    - per-prompt budget set for passage generation (Section XV).
+    - no other grading, CSM, word-selection or schema rules changed.
 
 ## I. Content & Objectives
 Broadly, the purpose of Moxie is two-fold:
@@ -66,7 +74,7 @@ Broadly, the purpose of Moxie is two-fold:
     I hope this application can be of actual use personally in the primary aspects of improving Mandarin literacy: reading and character recognition, as well as speaking and character recall. The advantage of an AI-integrated program like Moxie is not only the ability to rigorously and actively update and probe the user's literacy level at any given point in time, but also to specialize to the user's specific language needs. This could be in the form of familiarity with the jargon of a specific field, comfortability with a particular medium of writing (i.e. newspapers, novels, opinion articles), or training specific aspects of literacy improvement like rhetorical structures, literary allusions, idioms, cultural references, etc. Specifically given my placement into CHN 303W, I am hoping Moxie will particularly help in expanding my vocabulary and broader usage of more complex sentence structures, rhetorical devices, idioms, allusions, etc., both in character recognition while reading as well as in speaking. 
 
 2. 
-    I hope that my interest in this project will prove to be rather long term, and that its development will also serve as an invaluable opportunity for software development and project management experience. As a preemptive note on the usage of AI, it is my wish that this project can be done with limited usage of it in the actual coding. The primary goal of Claude in this endeavor will be to provide scaffolding in the realms of ideation and actual development. For example, comprehensive discussion on scope, the generation of a skeleton for PRD documentation, and stack/architecture suggestions all fall in the realm of Claude's expertise. However, it is my wish and hope that the vast majority of the actual writing of code will be my own, which will force line-by-line analysis and understanding the implementation front-to-back, end-to-end. When it comes to debugging, I aim to make equally fervent promises in the spirit of not robbing myself of the best opportunities for deep problem solving. However, the gray area here is rather more obscure, and for the tradeoff between productivity and learning I am ready to make certain sacrifices.
+    I want a working, deployed version, with me overseeing it at the module level. I should know what each module does, what goes in and out, how the modules connect, and why major decisions were made. Claude Code writes most of the implementation under my direction (Section XVII). *(Until December 30th, 2026 this objective was to learn end-to-end software development by writing nearly all of the code myself. See Section XIX.7.)*
 
 
 ## II. Product Framing
@@ -74,17 +82,19 @@ Moxie 1.0 is a Claude-enabled Mandarin decoding-fluency trainer designed to prom
 
 
 ## III. Success & Kill Criteria
-The following are the goals I wish to accompish during and by the end of this phase of development, concerning both the functionality of the website and expounding on the broader meta-project objectives stated in section I.2:
-- **Consistency:** in the last two weeks before the start of the fall 2026 semester, I hope for nearly daily contributions to documentation, design, and eventually the actual codebase. Following the start of the semester, a minimum commitment of 2x per week, with in-depth, 1-hr minimum long sessions per should be realistically achievable.
-- **SWE Skills:** following a successful end-to-end PoC implementation, I expect to be able to trace through the entire codebase and explain each module and pipeline. To this end, I aim to be (at least) semi-literate in HTML, CSS and Javascript frontend syntax, the API surface, the vocabulary database calls, etc. Fundamentally, I should have a thorough understanding of all elements of the system's operational behavior in the state-change loop that governs Moxie's prompting, the user's response retrieval, and the program's assessment and updates to the user's literacy profile. 
-- **Usage Retention:** following a successful end-to-end PoC implementation, I expect to use the website at least on a weekly weekend basis. 
-- **Post-PoC Expansions:** following a successful end-to-end PoC implementation, it is my hope that I remain excited about later-phase functionality expansions and am willing to immediately undertake feature expansions.
+The following are the goals for this phase of development. *(Revised December 30th, 2026; see Section XIX.7.)*
+- **Working Loop:** a deployed version I can use end to end: generate passage → type pinyin → submit → see results → vocab profile updates.
+- **Usage Retention:** once the loop works, I expect to use the website at least on a weekly weekend basis.
+- **Module-Level Oversight:** I can explain what each module does, what goes in and out, how the modules connect, and why major decisions were made. Line-by-line fluency is no longer a goal.
 
-The following are kill criteria that during or after implementation are enough to inform a full stop on the project or, at the very least, trigger a meaningful pivot:
-1. **Retention:** two weeks following end-to-end loop working without voluntary usage three times
-2. **Learning:** pasting Claude Code output not reconstructable from scratch
-3. **Calendar:** this phase of development isn't finished by **end of September at the absolute latest** 
-Development blocks caused by (1) specifically to implementation complexity and (2) persist beyond a one-week time-frame, should be addressed at the product scope level rather than remedied through increased usage of Claude for software shortcuts.
+After the first usable version ships, no new features are added until I have used it for two weeks.
+
+Kill criterion:
+1. **Retention:** if I don't voluntarily use the app three times in the two weeks after the end-to-end loop is working and deployed, I stop. The clock starts once deployment is finished.
+
+Retired on December 30th, 2026:
+- ~~**Learning:** pasting Claude Code output not reconstructable from scratch~~ - learning by handwriting the code is no longer the goal.
+- ~~**Calendar:** this phase of development isn't finished by end of September at the absolute latest~~ - the date passed with the phase unfinished. There is no hard replacement deadline; shipping in late January 2027 is fine.
 
 
 ## IV. Scope
@@ -97,7 +107,7 @@ The following functionality are *included* in this phase of development, enumera
     - **Tone Marks:** denoted 1-4 by convention with 0 representing the static tone, appended to the end of each character's pinyin.
     - **Segmentation Answer Keys:** in the interest of full flexibility, answer keys are stored using a custom segmentation algorithm.
 3. 
-    **Real-Time Input Tracking:** As the user types decodes the prompt, their progress per individual character is tracked via a dynamic caret that responds to individual tone mark inputs (valid numbers 1 through 4 and 0 reserved for the static tone), and a color coding mechanism that advances through characters you have completed decoding.
+    **Real-Time Input Tracking (deferred past the first usable version, December 30th, 2026):** As the user types decodes the prompt, their progress per individual character is tracked via a dynamic caret that responds to individual tone mark inputs (valid numbers 1 through 4 and 0 reserved for the static tone), and a color coding mechanism that advances through characters you have completed decoding.
 
 The following functionality are *not included* in this phase of development, enumerated here:
 1. **Tone mark flexibility:** PoC will prioritize *mandatory* inclusion of tone marks for each character in the user's response. Later phases may implement a togglable setting for tone marks; for example, (1) all characters, (2) none, and (3) only frontier words above a certain CSM designated tier.  
@@ -116,7 +126,7 @@ The heart of Moxie is a loop automaton that tracks and updates the user's litera
 ## VI. User Interaction Specification
 Moxie 1.0 carries three screens the user interacts with, listed below:
 1. **FPG Initialization Page:** app's designated landing page. The user inputs a desired passage length and pushes a "Generate" button that initializes FPG.
-2. **Decoding Page:** facilitates user's interaction with the frontier passage. Real-time input tracking is built in. User inputs their PRS and pushes a "Submit" button for evaluation.
+2. **Decoding Page:** facilitates user's interaction with the frontier passage. Real-time input tracking is built in (*deferred; the first usable version has a plain text input*). User inputs their PRS and pushes a "Submit" button for evaluation.
     - The passage is rendered with no spaces as appropriate and consistent with conventional Mandarin texts
     - The ULS is automatically generated when the user presses "Submit"
 3. **Results Page:** informs user of PRS correctness following backend answer key analysis and CSM-facilitated AVD updates through color-coded character-by-character comparisons and a passage summary enumerating words tested and all promotions/demotions.
@@ -253,6 +263,8 @@ Structures are either **static** (identical for every user, derived from the glo
 **Eligible strings are not stored.** Whether a string has any eligible reading is computed on the fly: look up the unit in S1 and test whether any candidate ID is in $E$. This avoids a third per-FPG structure that would have to stay consistent with P1/P2.
 
 ### VIII.C Pipeline
+> **Provisional (December 30th, 2026):** step 5 (ID resolution), step 6 (ID-level validation), the retry loop, its conversation state and the edit prompts are designed but not built. The 20-passage experiment (Section XVI) will decide how much of them is needed. Some way of mapping units to vocab IDs is required regardless, since the answer key is stored as vocab IDs (Section IX).
+
 **Step 1: frontier selection.** $M$ new IDs are drawn (Section VIII above), filling P3. The top $N - M$ encountered IDs by descending $R$ fill the rest of P1. All remaining encountered IDs form P2.
 
 **Step 2: prompt rows.** P4 supplies (chars, pinyin, sense) for every ID in $E$, rendered as two lists: non-frontier (P2) and frontier (P1). Blank senses are omitted from the rendering.
@@ -275,7 +287,7 @@ Criteria 2–4 are the standard BiMM heuristic and apply only when both segmenta
 
 These checks are **reject-only**. Passing (b) means only that *some* reading of $u$ is eligible, not that the one used is. No frontier check happens here: frontier membership is per ID, so it can't be counted until step 5. **If any unit fails (a) or (b), the attempt stops here**: steps 5–6 are skipped, so no resolution call is spent on a passage that is already rejected, and the passage is reprompted immediately.
 
-**Step 5: ID resolution.** Each unit is mapped to exactly one vocab ID, using its S1 candidates $C(u)$:
+**Step 5: ID resolution (provisional).** Each unit is mapped to exactly one vocab ID, using its S1 candidates $C(u)$:
 1. $|C(u)| = 1$: resolved directly.
 2. All of $C(u)$ share one pinyin (sense-only ambiguity) and exactly one candidate is in $E$: pick it **without** a model call. Safe because a wrong sense cannot change the answer-key pinyin.
 3. Otherwise (candidates differ in pinyin, or several same-pinyin candidates are eligible): queue $u$ for the resolution call. The options are **all of $C(u)$**, not just the eligible ones. Restricting options to eligible candidates would silently force an ineligible usage (很长 `chang2` when only 长 `zhang3` is eligible) into the eligible reading. The result would be a wrong answer key, a correct user answer graded severe, and a spurious demotion.
@@ -292,7 +304,7 @@ Each retry produces a new passage, so each attempt gets its own fresh resolution
 
 `The following words/chars have multiple possible readings in this passage. For each, reply ONLY with the number of the option that matches its usage in context. [word/char #1] (position [i]): (1) [pinyin] [sense] (2) [pinyin] [sense] ... [word/char #2] ...`
 
-**Step 6: ID-level validation + serialization.** Done in one pass over the resolved ID sequence, using set membership against P1 and $E$ (O(1) each):
+**Step 6: ID-level validation + serialization (provisional).** Done in one pass over the resolved ID sequence, using set membership against P1 and $E$ (O(1) each):
 - (c) **Not encountered (reading/sense level):** resolved ID $\notin E$. The string is known, but this particular (pinyin, sense) entry has never been seen. This is a **separate error type** from (b), and it is reported with the reading used. This is what catches the 很长 case.
 - (d) **Frontier count:** the number of *distinct* resolved IDs in P1 must be at least the tier minimum. It cannot exceed the maximum, since $|P1| = N$. New words count like any other frontier ID and are not separately required. A new word the model leaves out was never shown to the user, so it stays Not Encountered.
 
@@ -300,7 +312,7 @@ Both checks come out of the same pass at no extra cost, so failures are **collec
 
 (*Known risk:* segmentation may not match what the model intended. For example, a single-character frontier word 学 written inside 学生 segments as 学生, so it does not count toward the frontier minimum. How often this happens is unknown until segmentation is tested against real generated passages.)
 
-**Retry loop.** Steps 4–6 form a stateless validator: it takes a passage and returns valid or a list of errors, and never needs to know about earlier attempts. Validation failures are returned as data, not raised one at a time, so the orchestrator can build a single reprompt from all collected errors. A failing passage is sent back to the model with an *edit* prompt. Whatever comes back is a brand-new passage that reruns steps 4–6 from scratch, including a fresh resolution call. P1–P4 and S1 do not change between attempts.
+**Retry loop (provisional).** Steps 4–6 form a stateless validator: it takes a passage and returns valid or a list of errors, and never needs to know about earlier attempts. Validation failures are returned as data, not raised one at a time, so the orchestrator can build a single reprompt from all collected errors. A failing passage is sent back to the model with an *edit* prompt. Whatever comes back is a brand-new passage that reruns steps 4–6 from scratch, including a fresh resolution call. P1–P4 and S1 do not change between attempts.
 
 **Conversation state.** The Messages API is stateless: each request carries the full conversation as a list of alternating `user` / `assistant` turns. The **orchestrator** (`generation.py`) owns this list as a local variable scoped to one FPG request:
 - it starts with the generation prompt;
@@ -326,7 +338,7 @@ Combining only happens at the ID level: (c) and (d) come out of the same pass, s
 
 IMPORTANT: When the user interacts with the prompt, all punctuation and spaces on nonbearing on the real-time tracking mechanism. When the answer is submitted, all except the characters and pinyin are trimmed such that the text is in the same format as the answer key. The user's text is then parsed character-by-character alongside the answer key and the grading is done. Ultimate CSM promotions and demotions are applied on each *unit* that contains a character with flagged errors.
 
-Immediately following the attempted submission of the user, the length of the pinyin text is immediately evaluated using the real-time tracking mechanism to ensure that an answer for all characters present have been accounted for. If the user has failed to reach the number of characters defined or has typed more than there are in the passage, a brief error will flash and the passage will not be submitted. It may be possible to conduct this screen of analysis entirely in the frontend, before the POST request is even sent through.
+Immediately following the attempted submission of the user, the length of the pinyin text is immediately evaluated using the real-time tracking mechanism (*deferred; until then the server's length check in `POST /api/grade` does this*) to ensure that an answer for all characters present have been accounted for. If the user has failed to reach the number of characters defined or has typed more than there are in the passage, a brief error will flash and the passage will not be submitted. It may be possible to conduct this screen of analysis entirely in the frontend, before the POST request is even sent through.
 
 (*Note: in the future, it will be prudent to include a UI feature that ensures the "Submit" button is not even activated until the user has finished decoding the entire passage. Likewise, a stopper that inhibits displaying any of the user's text on the screen after all characters have been accounted for, as well as a fun Mac "rejection sound effect", can be considered.*)
 
@@ -339,7 +351,7 @@ As previously stated, during the segmentation & passage validation step of a pas
 
 ## X. Grading Specifications
 Promotions are obviously recorded when full correctness is observed. Demotions are split into two different kinds of errors, one light, the other severe. Slight errors are characterized by (1) genuine keyboard 
-1. **Slight Errors:** small mistakes in four categories - (1) genuine keyboard mistypes, (2) nasal swap ('n' vs. 'ng' ending), (3) the umlaut omission (u vs. ü, the latter registered as a v), and (4) retroflex blur ('zh' vs. 'z', 'ch' vs. 'c', etc.)
+1. **Slight Errors:** small mistakes in four categories - (1) genuine keyboard mistypes, (2) nasal swap ('n' vs. 'ng' ending), (3) the umlaut omission (typing u for ü; both `v` and `ü` are accepted as correct ways to type ü), and (4) retroflex blur ('zh' vs. 'z', 'ch' vs. 'c', etc.)
 2. **Severe Errors:** tone mistakes or anything else not falling into the 4 error categories categorized under slight mistakes
     - **Skips:** also categorized as severe errors and receiving identical CSM treatment. However, is differentiated as its own category in the appearance database, in the case that future phases may apply different analysis in FPG recency calculations.
 Under this framework, errors are evaluated under the 4 categories. If none flag, they are categorized as severe as an "else catch-all".
@@ -417,7 +429,7 @@ Eventually, an open, user-facing AVD will require:
 
 ## XIV. Architecture & Stack
 Need Claude help to make the following informed decisions
-**Frontend:** entirely written with vanilla HTML, CSS, and Javascript implementation, for the purposes outlined in Sections I and III.
+**Frontend:** entirely written with vanilla HTML, CSS, and Javascript implementation. Originally chosen for learning; kept because switching would only slow things down.
 **API:** FastAPI
 **Data:** SQLAlchemy as standard pairing with FastAPI. 
 **Backend Logic:** Python
@@ -454,27 +466,38 @@ Environment handling... .venv probably? requirements.txt needed maybe.
 
 
 ## XV. LLM Integration
-The cost for tokens is quite negligible. Therefore, we optimize constraint adherence to vocabulary limitations. We start with Sonnet and measure violation rates over 20+ trials. We expect Sonnet is suitable and an upgrade to an Opus model is not necessary. 
+**Budget:** each generation prompt should cost under \$0.20. \$0.20–0.50 is acceptable but pricey. Above \$0.50, rethink the approach.
+
+The cost for tokens is quite negligible. Therefore, we optimize constraint adherence to vocabulary limitations. We start with Sonnet and measure violation rates over about 20 trials (the 20-passage experiment, Section XVI). We expect Sonnet is suitable and an upgrade to an Opus model is not necessary. 
 
 
 ## XVI. Build Plan & Milestones
-**Milestone #0:** no Claude, just to test AVD state update logic
-- toy AVD seeded with <100 words
-- toy hardcoded passage w/ respective pinyin answer key
-- Build `POST /api/grading` and grading + CSM pipeline 
-- Submit a test pinyin string 
-**Milestone #1:** sub-in Claude FPG pipeline
-- AVD is seeded with CSM mechanics wired in (general toy AVD with random level of literacy)
-- FPG w/ Claude looped in and callable from basic frontend UI setup
-- User can submit and AVD changes applied (no need for keyboard tracking yet)
+*(Reordered December 30th, 2026 around the first usable version. Task-level status lives in `ROADMAP.md`.)*
 
-**Milestone #2:** adding UI features
-- keyboard tracking UI
-- results page UI
+**Milestone #0 (done):** grading + CSM loop, no Claude
+- `POST /api/grade`, grading and CSM pipeline, tested against toy vocabulary and answer keys
+
+**Milestone #1:** first usable version
+1. **20-passage experiment:** generate about 20 real passages with Claude, run them through the segmenter, and report how often and why they fail. The results decide how much of the retry, ID-resolution and reprompt design (Section VIII.C) is needed.
+2. **Passage generation:** `POST /api/fpg`, with as much of Section VIII.C as the experiment justifies
+3. **Plain frontend:** generate, decode and results pages. Plain, clean UI with no live caret or keystroke color-coding.
+4. **Deployment** for personal use
+
+**Two-week usage period:** no new features. The kill criterion in Section III is evaluated at the end.
+
+**Deferred (formerly Milestone #2):** keyboard tracking UI (live caret, keystroke color-coding) and further UI polish. The basic results page moved into Milestone #1.
 
 
 ## XVII. Work Split & Open Design Questions
-As detailed above, while I am determined to *limit* the usage of Claude Code as much as possible on this project, and certainly none of the UI design, backend Python logic, API calls, socket events, etc. will be touchable by Claude, certain elements of the project **deemed both tedious and unproductive or otherwise un-beneficial to growth** can be handed of to Claude. This includes config, styling, scaffolding, etc. 
+*(Rewritten December 30th, 2026; see Section XIX.7. `CLAUDE.md` holds the working version of this contract.)*
+
+**Claude Code** writes the implementation, tests, frontend, config and deployment setup, and makes routine implementation decisions, mentioning the ones that matter.
+
+**I** decide product behavior, grading and promotion rules, scope, and anything that costs money. I review at the module level and test by using the app.
+
+**Claude asks first before** changing grading, promotion/demotion or word-selection behavior; changing the DB schema in a way that loses data; adding a major dependency or an unrequested feature; and deploying, pushing to main, or merging.
+
+Since Claude writes both the code and its tests, expected test values come from this document, not from the code's output, and logic changes come with concrete input → output examples for me to check.
 
 Other than the questions a reader of this document might have about the functionality for this particular phase I can't really think of anything that is open for future phases? Other than:
 - multidimensional literacy model paradigm
@@ -483,6 +506,8 @@ Other than the questions a reader of this document might have about the function
 
 
 ## XVIII. Deferred Functionality Backlog
+**Real-Time Input Tracking:** live caret and keystroke color-coding (Section IV.3), deferred past the first usable version.
+
 **Comprehension Tier:** important, but not as crucial as decoding.
 - **Translation Module:** hence, this is also delayed for similar reasons.
 - **Tap-to-define:** this too.
@@ -507,6 +532,7 @@ Each entry records what was decided, why, and what evidence would justify reopen
     - ***Single user from day 1, but multi-user schema also supported.*** Only I will use this for the foreseeable future, so auth is out of scope. But separating global vocabulary from per-user status via a junction table costs nothing now and makes "add users" an auth problem later rather than a schema rewrite.
         - **Revisit if:** junction indirection measurably complicates phase-1 queries.
     - ***All text is model-generated. No Scraped or licensed library.*** Copyright exposure, scraping fragility. Generation pipeline is important to the SWE learning target.
+        - *Partly superseded December 30th, 2026:* the SWE-learning reason no longer applies (entry 7). The decision stands.
         - **Revisit if:** generation quality proves inadequate at higher levels where authentic register, usage of advanced, specific diction, exposure to particular topics/mediums of writing, authors, etc., is important.
     - ***Simplified Characters Only.*** Matches my personal usage and coursework. Traditional support would double dictionary and answer-key pipeline.
         - **Revisit if:** classical or Taiwanese material becomes a priority.
@@ -565,6 +591,7 @@ Each entry records what was decided, why, and what evidence would justify reopen
     - ***FastAPI, SQLAlchemy, SQLite, vanilla frontend.*** FastAPI over Flask: typed-Python habits, legible docs, model-serving convention. SQLite: churning schema, one deletable file. SQLAlchemy: standard ORM, decoupled from SQLite.
         - **Revisit if:** concurrency or multi-user arrives — the Postgres move stays mostly mechanical.
     - ***Vanilla HTML/CSS/JS for phase 1, deliberately.*** React first means learning abstractions before understanding the problem they solve. Phase-1 UI: three screens, a keystroke handler — raw teaches requests, JSON, the DOM. React arrives in phase 2, once vanilla gets painful (tap-to-define, reactive state).
+        - *Partly superseded December 30th, 2026:* the learning reason no longer applies (entry 7). Vanilla stays because switching would slow things down.
         - **Revisit if:** the cursor implementation alone becomes unmanageable in vanilla.
     - ***No migration tooling in phase 1.*** Schema churns early. `seed.py` rebuilds from scratch; changes mean deleting the `.db` and re-seeding.
         - **Revisit if:** the first AVD or review-log state worth keeping — trigger for Alembic, once real use begins.
@@ -578,10 +605,27 @@ Each entry records what was decided, why, and what evidence would justify reopen
 
 6. **Process and AI usage:**
     - ***Claude is confined to passage generation within the product.*** Everything else — segmentation, alignment, grading, scheduling, state transitions — is algorithmic and mine: the core worth building.
+        - *Partly superseded December 30th, 2026:* that logic stays deterministic, but Claude Code now writes most new code (entry 7).
         - **Revisit if:** a component proves genuinely intractable — comprehension grading, expected first, later phase.
     - ***Model choice: Sonnet 5 default; Haiku tested as an optimization.*** Constrained-vocabulary generation is where weak models fail, costing retries against the <10% regeneration target. ~$0.04/generation, 2/week — under $1/month; optimize for adherence, not price.
         - **Revisit if:** measured Haiku violation rate over ~20 generations proves adequate, or Sonnet proves inadequate.
     - ***Milestone 0 contains no LLM.*** Hardcode a passage and key, seed a toy AVD, build submit/grading/CSM, verify by hand via generated docs. Isolates the hardest components from the flakiest dependency; front-loads the work that's mine.
         - **Revisit if:** never — this ordering is strictly better.
     - ***I write the code; Claude Code is bounded by written contract.*** Permitted: config, scaffolding, styling, boilerplate. Not: schema design, grading/CSM logic, segmenter, cursor, generation prompts. Contract lives in `CLAUDE.md` at repo root.
+        - ***Superseded December 30th, 2026*** by entry 7.
         - **Revisit if:** a block persists beyond a week — response is a scope cut, not a quiet expansion.
+
+
+7. **Direction change (December 30th, 2026):**
+    - ***The goal is a working, deployed app for my own use, not learning full-stack development.*** I'm now focused on physics and computational science, so writing nearly everything by hand no longer serves a purpose. I still want to use Moxie. Supersedes objective I.2 as originally written and the SWE-learning reasons attached to earlier entries.
+        - **Revisit if:** learning software development becomes a goal again.
+    - ***Claude Code writes most of the code; I decide behavior and review at the module level.*** Supersedes "I write the code" in entry 6. Because Claude now writes both the code and its tests, expected test values come from this PRD, and logic changes come with concrete input → output examples I can check.
+        - **Revisit if:** I can no longer explain what a module does or why, or behavior bugs reach real use despite passing tests and my review.
+    - ***Measure before building the full validation pipeline.*** The retry, ID-resolution and reprompt design (Section VIII.C) was written without seeing a real generated passage. About 20 real passages go through the segmenter first.
+        - **Revisit if:** this resolves when the results are in. Record the outcome here.
+    - ***First usable version has a plain UI; live caret and keystroke color-coding are deferred.*** The loop works without them. The cursor decisions in entry 2 still apply when the caret is built.
+        - **Revisit if:** the two-week usage period shows that losing my place in the passage makes the app hard to use.
+    - ***No new features until two weeks of use after the first usable version ships.*** The retention kill criterion (Section III) should be tested on the basic loop before more is built on it.
+        - **Revisit if:** a bug or missing piece blocks the core loop. Fixing that is not a new feature.
+    - ***`v` and `ü` are both correct input for ü; `u` is a slight error.*** `v` is the usual keyboard stand-in, and `ü` is how the vocabulary data stores it.
+        - **Revisit if:** real use shows `u` for ü is a genuine knowledge gap rather than a slip.

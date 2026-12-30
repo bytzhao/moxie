@@ -1,108 +1,84 @@
-**Remaining Build Roadmap** *(sequential; see PRD §XVI for milestone framing)*
+# Roadmap
 
-**Status:** Milestone 0 grading pipeline (`levenshtein.py`, `csm.py`, `grading.py`) complete with test suites. Remaining for Milestone 0: FastAPI routes in `main.py`.
+**Goal:** the first usable version. Generate passage → type pinyin → submit → see results → vocab profile updates, deployed for personal use. See PRD §XVI for milestone framing.
 
-*Milestone 0 — grading + CSM loop, no LLM:*
-- [x] `backend/levenshtein.py`
-    - tone-strip + tonal-correctness check (severe if wrong)
-    - retroflex/umlaut/nasal candidate-string generator (PRD §X.1)
-    - keyboard-weighted Levenshtein distance vs. candidate set, slight/severe threshold classification
-    - char-by-char alignment of submitted PRS against stored answer key
-    - tests (structure by hand, oracles hand-traced)
-- [x] `backend/csm.py`
-    - streak-based promotion logic (3/3/5 consecutive-correct thresholds)
-    - slight-error demotion rules (streak loss vs. Solid/Mastered → Familiar+2)
-    - severe-error demotion rules (per-tier floors, PRD §XI)
-    - compound→character mirroring (demotion-only, exact-pinyin-match)
-    - DB writes: `UserVocab` status/points/timestamp, `Appearances` rows (multi-char memory-score averaging)
-    - tests
-- [x] `backend/grading.py`
-    - main.py callee orchestrating Levenshtein distance grading and CSM
-    - entire grading pipeline tests
-- [x] `backend/main.py`
-    - `GET /api/health`
-    - `POST /api/grade` (toy hardcoded passage + key, wired to grading.py + csm.py)
-    - manual test: submit toy pinyin, inspect DB state before/after
+**Status (December 30th, 2026):** grading works end to end through the API. Word selection, recency scoring and the segmenter rewrite are done on `feat/fpg-pipeline`, which is not merged into `main`. No passage has been generated with Claude yet, and the frontend files are empty.
 
-*Milestone 1 — Claude FPG pipeline:*
-- [x] `sense` column on `hsk_vocab`; sense-only duplicates collapsed at seed (`dedupe_senses`, 4 entries)
-- static unit index S1 (PRD §VIII.B)
-    - unit string → ((vocab_id, pinyin, sense), ...), built from `hsk_vocab` (DB, not `hsk30.txt`)
-    - builder in `generation.py` takes a session (testable against the test DB); cached wrapper supplies the production session, once per server process
-    - passed down as an argument to segmenter + resolution module; never built at import (`moxie.db` is gitignored, so CI has no DB)
-    - document in README/CONTRIBUTING: re-seed → restart the server
-    - replaces `data/polychars.txt`: remove the file and `POLY_CHARS`
-- selection module *(name TBD)* — recency scoring + per-FPG structures (PRD §VII, §VIII.B)
-    - Time Pressure component $T$
-    - Relative Interaction Pressure $I$ (encounter density derived from `Appearances` log, PRD Decision Log §3; $D_e = 0$ with zero FPGs)
-    - Historical Memory $H$ (weighted memory-score decay, 0.5-seed edge case)
-    - combine into $R$, sort descending, random tie-break
-    - build P1 (frontier IDs) / P2 (non-frontier IDs) / P3 (new-word ID → pinyin) / P4 (prompt rows: ID → chars, pinyin, sense)
-    - tests (toy AVD rows in, sets out)
-- new-word selection: pool + ordering
-    - pool: lowest HSK level that still has Not Encountered words (calibration tags the user's own level Learning, so this starts at level + 1)
-    - ordering within the pool is undecided; random is the placeholder
-    - candidate: `frequency` column on `hsk_vocab`, populated at seed time from an external corpus list
-        - jieba `dict.txt` (word / count / POS per line, simplified)
-        - SUBTLEX-CH (subtitle-corpus word frequencies)
-        - HSK entries missing from the list need a fallback (rank last, or random among themselves)
-- `backend/segmenter.py` — rewrite as pure BiMM module (PRD §VIII.C step 4)
-    - inputs: passage, S1, eligible set $E$ as arguments; no DB access
-    - FMM + BMM against the whole HSK word list
-    - string-level checks: hallucinated (a), word-level not encountered (b)
-    - FMM/BMM choice in-module: fewer string-level errors → fewer units → fewer single-char units → BMM
-    - return one segmentation + collected errors as data (not raised one at a time)
-    - remove frontier count from `validate_seg`, retire `gen_pinyin`
-    - fix duplicate-guard slip in the frontier branch (moot once frontier moves out, but note for tests)
-    - update `tests/test_segmenter.py`
-- resolution / validation module *(name TBD)* — PRD §VIII.C steps 5–6
-    - per-unit resolution: single candidate → direct; same-pinyin + exactly one eligible → shortcut; else queue
-    - blind resolution request: all HSK candidates, ascending `vocab_id` order, no labels, no eligibility info; separate fresh request per attempt
-    - validate parsed option numbers against each unit's candidate count; map numbers → vocab IDs
-    - ID-level checks in one pass: reading/sense-level not encountered (c, its own error type), distinct-frontier-ID count (d); collect both
-    - serialize ordered ID sequence as answer key; derive new-word hints from P3
-    - tests
-- `backend/llm.py` — transport + templates only
-    - prompt builders: generation (lists with pinyin + sense), edit/reprompt (from plain lists of offending units / frontier shortfall), resolution (numbered options)
-    - send a message list, return text; parse resolution reply into option numbers
-    - no knowledge of pipeline error types
-- `backend/generation.py` — orchestration only (mirrors `grading.py`)
-    - call selection → `llm.py` → segmenter → resolution/validation in order
-    - own the per-request message list (append assistant replies + edit prompts, resend)
-    - retry loop: string-level failures → immediate reprompt; ID-level failures → one combined reprompt; 2-strike abort
-    - decide: do resolution calls count toward the retry budget? (PRD §VIII.C open item)
-    - write to `Passages` table (answer key, state=SENT_TO_USER); assemble response incl. `new_word_hints`
-    - fix docstring: sort by *highest* recency score
-- single source of truth for HSK word strings
-    - BiMM matches against `HSK_VOCAB` (from `hsk30.txt`) while S1 is built from the DB; word sets are identical today (dedupe removed no word strings)
-    - point the segmenter at S1's keys so the two can't drift
-- `Passages` table: add a passage-text column
-    - `answer_key` is punctuation-stripped vocab IDs, so the displayed passage (with punctuation) can't be reconstructed from it
-- `backend/main.py`
-    - `POST /api/fpg` route
-    - integration test: real Claude passage generation end to end into DB
-- `frontend/index.html`
-    - length selector, Generate button, fetch to `/api/fpg`
-- `frontend/decode.html`
-    - render passage, basic submit (no caret yet), fetch to `/api/grade`
+## First usable version
 
-*Milestone 2 — UI polish:*
-- `frontend/decode.html`
-    - real-time caret + color-coding keystroke handler (space/tone-digit terminator, PRD Decision Log §2)
-- `frontend/results.html`
-    - color-coded char comparison + promotion/demotion summary render
-- shared CSS pass across all three pages
-- optional: frontend length-precheck before POST (PRD §VIII)
+### 1. The 20-passage experiment (next)
+- [ ] minimal generation prompt + Claude call (PRD §VIII.C steps 2–3), enough to run the experiment
+- [ ] generate about 20 real passages using word lists from `get_elligible_ids()`
+- [ ] run each through the segmenter; record pass/fail, error type and offending words
+- [ ] report how often and why passages fail
+- [ ] decide how much of the retry, ID-resolution and reprompt design (PRD §VIII.C) is needed, and record it in the PRD Decision Log
 
-*Tech debt (address before `user_vocab` holds real progress):*
-- `data/seed.py` is not idempotent: re-running duplicated the entire `hsk_vocab` table (22,182 rows vs. 11,091)
-    - fix: `UNIQUE` constraint on the columns that actually identify an entry — (word, pinyin, sense) is now unique after `dedupe_senses` — + insert-or-ignore, or a guard clause
-    - see TODO in `data/seed.py`
+### 2. Passage generation
+Scope of the items marked † depends on the experiment.
+- [ ] `backend/llm.py`: Claude call + prompt templates
+- [ ] † ID resolution: map each segmented unit to one vocab ID. Some form of this is required, because the answer key is stored as vocab IDs. (`assign_seg_passage_ids()` is an uncommitted stub.)
+- [ ] † ID-level checks: ineligible reading, frontier count
+- [ ] † retry loop and edit prompts; decide whether resolution calls count toward the retry budget
+- [ ] `Passages`: add a passage-text column. `answer_key` holds vocab IDs without punctuation, so the displayed passage can't be rebuilt from it.
+- [ ] write the passage to `Passages`; return `new_word_hints`
+- [ ] `POST /api/fpg`
+- [ ] end-to-end test with a real generated passage
 
-*Deferred (post-PoC):*
-- `GET /api/vocab` (open AVD endpoint)
-- dashboard page, usage history page
-- decoding-cost ordering for new words
-    - rank candidates by how many characters/readings they add that the user doesn't already decode (学生 is ~free if 学 and 生 are known)
-    - open design question: prefer low-cost (easy on-ramp) or high-cost (more new decoding material)?
-    - computed at selection time from the AVD, not stored, so no upkeep as words are encountered
+### 3. Plain frontend
+- [ ] `index.html`: length selector and Generate button
+- [ ] `decode.html`: passage, text input, Submit
+- [ ] `results.html`: color-coded answer vs. key, promotions and demotions
+
+### 4. Fix before real use
+- [ ] umlaut: accept both `v` and `ü` as correct and grade `u` as a slight error (decided, PRD §X). Today `nv3` and `nu3` for 女 are both graded severe, because the DB stores `ü` and the grader expects `v`.
+- [ ] new-word cap: apply the PRD's 1/2/3/4 cap by passage length in `get_new_words()` (approved). Existing tests that expect the uncapped behavior need updating.
+- [ ] tie-breaking: break recency-score ties randomly, as the PRD says (approved). The code takes the lowest vocab ID today, and one existing test expects that.
+- [ ] compound → character appearances: log them for characters with matching pinyin, as the PRD says (approved)
+- [ ] `grade()` commits in several separate sessions, so a crash partway leaves a half-applied grade
+- [ ] `data/seed.py` is not safe to re-run: it duplicates the whole `hsk_vocab` table
+- [ ] per-word queries in `compute_recency_scores()` and `seed_claude_triples()`
+
+### 5. Deploy
+- [ ] choose a host, how access is restricted, and where the SQLite file lives and is backed up
+- [ ] deploy
+
+Then: **no new features until it has been used for two weeks.** The clock starts once deployment is finished. If the app isn't used voluntarily three times in that window, the project stops (PRD §III).
+
+## Done
+
+**Grading and learner state (on `main`)**
+- [x] HSK 3.0 dataset, database schema, seeding and baseline calibration
+- [x] `sense` column on `hsk_vocab`; sense-only duplicates collapsed at seed
+- [x] `levenshtein.py`: tone check, slight-error variants, keyboard-weighted typo distance, tests
+- [x] `csm.py`: 3/3/5 promotions, demotion floors, compound → character demotions, tests
+- [x] `grading.py`: orchestrator, appearance log, tests
+- [x] `main.py`: `GET /api/health`, `POST /api/grade`
+- [x] CI: ruff + pytest
+
+**Passage generation groundwork (on `feat/fpg-pipeline`, not merged)**
+- [x] static unit index S1 (`load_hsk_triples_dict()`), replacing `polychars.txt`
+- [x] new-word selection: random from the lowest HSK level with unseen words (per-length cap missing, see section 4)
+- [x] recency scoring: time pressure, relative interaction, historical memory, combined score
+- [x] frontier / other-encountered split and prompt rows (`get_elligible_ids()`)
+- [x] segmenter rewrite: FMM/BMM choice, hallucinated and not-encountered checks, `gen_pinyin` retired
+- [x] test suites for all of the above except the S1 builder
+- partial: `fpg_orchestrator()` calls selection and the segmenter, but on a hardcoded poem
+
+## Deferred
+Nothing here starts before the two-week usage period ends.
+
+**UI**
+- live caret and keystroke color-coding (PRD Decision Log §2)
+- frontend length check before submitting
+- dashboard, usage history, open vocabulary page (`GET /api/vocab`)
+
+**Word selection**
+- frequency-based ordering for new words. Candidate sources: jieba `dict.txt`, SUBTLEX-CH; HSK entries missing from the list need a fallback.
+- decoding-cost ordering: rank new words by how many unknown characters/readings they add (学生 is nearly free if 学 and 生 are known). Open question: prefer low cost or high cost? Computed at selection time, not stored.
+
+**Cleanup**
+- point the segmenter at S1's keys instead of `HSK_VOCAB`, so the two can't drift (word sets are identical today)
+- split selection and resolution out of `generation.py` into their own modules (PRD §XIV)
+- segmenter returns errors as data instead of raising them (PRD §VIII.C)
+
+**Later phases:** see PRD §XVIII.
