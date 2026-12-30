@@ -10,13 +10,14 @@ NOTE: every test injects toy dicts and a toy max_word_len, so nothing depends on
 
 import pytest
 
-from backend.schemas import VocabTriple
+from backend.schemas import ClaudeVocabTriple, VocabTriple
 from backend.segmenter import (
     HallucinatedWordsError,
     NotEncounteredWordsError,
     bimm,
     bmm,
     fmm,
+    segment_passage,
     validate_seg,
 )
 
@@ -524,3 +525,46 @@ def test_bimm(
             whole_hsk,
             max_word_len,
         )
+
+
+# ---------------
+# Known-Words Segmentation (segment_passage)
+# ---------------
+# 拿走 and 哲学 are real HSK entries the user hasn't met; 拿 and 走 are known.
+SP_FRONTIER = {1: ClaudeVocabTriple("拿", "na2", "V")}
+SP_KNOWN = {
+    2: ClaudeVocabTriple("走", "zou3", "V"),
+    3: ClaudeVocabTriple("他", "ta1", "Pron"),
+    4: ClaudeVocabTriple("学生", "xue2sheng0", "N"),
+}
+SP_INDEX = {
+    "拿": (VocabTriple(1, "na2", "V"),),
+    "走": (VocabTriple(2, "zou3", "V"),),
+    "他": (VocabTriple(3, "ta1", "Pron"),),
+    "学生": (VocabTriple(4, "xue2sheng0", "N"),),
+    "拿走": (VocabTriple(5, "na2zou3", ""),),
+    "哲学": (VocabTriple(6, "zhe2xue2", "N"),),
+}
+
+
+def test_segment_passage_splits_unseen_compound_of_known_words():
+    assert segment_passage("他拿走，学生！", SP_FRONTIER, SP_KNOWN, SP_INDEX) == [
+        "他",
+        "拿",
+        "走",
+        "，",
+        "学生",
+        "！",
+    ]
+
+
+def test_segment_passage_unseen_word():
+    with pytest.raises(NotEncounteredWordsError) as e:
+        segment_passage("他拿哲学", SP_FRONTIER, SP_KNOWN, SP_INDEX)
+    assert e.value.unlearned_words_list == ["哲学"]
+
+
+def test_segment_passage_non_hsk_character():
+    with pytest.raises(HallucinatedWordsError) as e:
+        segment_passage("他拿3", SP_FRONTIER, SP_KNOWN, SP_INDEX)
+    assert e.value.halluc_words_list == ["3"]

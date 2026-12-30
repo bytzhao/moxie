@@ -116,21 +116,60 @@ def bimm(
 
     # (3) both are good
     else:
-        # A) unit len diff => return shorter
-        if len(fmm_seg) < len(bmm_seg):
-            return fmm_seg
-        elif len(bmm_seg) < len(fmm_seg):
-            return bmm_seg
+        return pick_seg(fmm_seg, bmm_seg)
 
-        # B) single-char unit diff => return one w/ fewer
-        fmm_single_chars = sum(1 for unit in fmm_seg if len(unit) == 1)
-        bmm_single_chars = sum(1 for unit in bmm_seg if len(unit) == 1)
 
-        if fmm_single_chars < bmm_single_chars:
-            return fmm_seg
-
-        # C) tiebreak = default return BMM
+def pick_seg(fmm_seg: list[str], bmm_seg: list[str]) -> list[str]:
+    """Chooses between two valid segmentations."""
+    # A) unit len diff => return shorter
+    if len(fmm_seg) < len(bmm_seg):
+        return fmm_seg
+    elif len(bmm_seg) < len(fmm_seg):
         return bmm_seg
+
+    # B) single-char unit diff => return one w/ fewer
+    fmm_single_chars = sum(1 for unit in fmm_seg if len(unit) == 1)
+    bmm_single_chars = sum(1 for unit in bmm_seg if len(unit) == 1)
+
+    if fmm_single_chars < bmm_single_chars:
+        return fmm_seg
+
+    # C) tiebreak = default return BMM
+    return bmm_seg
+
+
+# ------------------------------
+# Passage Segmentation (known words first)
+# ------------------------------
+def segment_passage(
+    str_passage: str,
+    frontier_dict: dict,
+    other_encountered_dict: dict,
+    static_hsk_triples: dict,
+) -> list[str]:
+    """Segments a passage using only the words the user may see (PRD §VIII.C step 4).
+
+    Matching against the whole HSK list instead rejects ordinary phrases such as 拿走,
+    whose parts are both known, because the compound is its own unseen entry.
+    The whole list is only used to say what went wrong when known words don't cover
+    the passage: bimm() then raises HallucinatedWordsError or NotEncounteredWordsError.
+    """
+    known_words = {
+        triple.chars: True
+        for triple in (*frontier_dict.values(), *other_encountered_dict.values())
+    }
+    passage_len = len(str_passage)
+    fmm_seg, fmm_unknown = fmm(str_passage, passage_len, known_words, MAX_WORD_LEN)
+    bmm_seg, bmm_unknown = bmm(str_passage, passage_len, known_words, MAX_WORD_LEN)
+
+    if not fmm_unknown and not bmm_unknown:
+        return pick_seg(fmm_seg, bmm_seg)
+    if not fmm_unknown:
+        return fmm_seg
+    if not bmm_unknown:
+        return bmm_seg
+
+    return bimm(str_passage, frontier_dict, other_encountered_dict, static_hsk_triples)
 
 
 # ------------------------------
