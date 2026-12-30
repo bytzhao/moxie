@@ -29,6 +29,7 @@ SQLite:
     - create_all() doesn't have ability to EDIT EXISTING tables
 """
 
+import os
 from pathlib import Path
 
 from sqlalchemy import create_engine, event
@@ -37,7 +38,8 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.models import Base
 
-DB_PATH = Path(__file__).parent / "moxie.db"
+# the installed app sets MOXIE_DB, so its data stays put when its code is replaced (deploy/)
+DB_PATH = Path(os.getenv("MOXIE_DB", Path(__file__).parent / "moxie.db"))
 
 # engine object created to speak to SQLite, at this file path
 engine = create_engine("sqlite:///" + str(DB_PATH))
