@@ -68,3 +68,5 @@ class Passages(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"))
     state: Mapped[PassageState]
     answer_key: Mapped[str]  # serialized via vocab_ids
+    # as shown to the user; the answer key has no punctuation, so it can't rebuild this
+    passage_text: Mapped[str] = mapped_column(server_default="")
