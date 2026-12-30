@@ -2,19 +2,33 @@
 levenshtein.py - applies the Levenshtein distance algorithm on a user's pinyin response.
 """
 
+from collections.abc import Mapping
 from math import dist
 from re import split
-from string import punctuation, whitespace
 
 from backend.schemas import PinyinError, VocabUnit
+from data.hsk_vocab import FULL_TONES
 
 LEV_DIST_THRESHOLD = 0.25
+
+# the HSK list writes the 儿 in words like 画儿 as r0; er0 and er2 are correct too (PRD §X)
+ERHUA_KEY = "r0"
+ERHUA_ALTERNATIVES = {"er0", "er2"}
+
+
+def normalize_umlaut(pinyin: str) -> str:
+    """Maps ü to v. The DB stores ü, users may type either; both are correct (PRD §X)."""
+    return pinyin.replace("ü", "v")
 
 
 # ------------------------------
 # Grading Orchestrator
 # ------------------------------
-def levenshtein(user_passage: str, vocab_error_list: list[VocabUnit]):
+def levenshtein(
+    user_passage: str,
+    vocab_error_list: list[VocabUnit],
+    full_tones: Mapping[tuple[str, str], set[str]] = FULL_TONES,
+):
     # (1) User Response Trim & Segment
     seg_user_passage = trim_and_seg(user_passage)
 
@@ -26,7 +40,8 @@ def levenshtein(user_passage: str, vocab_error_list: list[VocabUnit]):
         unit_errors = []
 
         # iterate over all chars of this unit + calculate appropriate error label
-        for py in vocab_unit.pinyin:
+        for char, key_py in zip(vocab_unit.chars, vocab_unit.pinyin, strict=True):
+            py = normalize_umlaut(key_py)
             # get user pinyin for this (next) char
             user_py = next(iter_user_passage, None)
 
@@ -34,6 +49,11 @@ def levenshtein(user_passage: str, vocab_error_list: list[VocabUnit]):
             if user_py == "-":
                 unit_errors.append(PinyinError.SKIPPED)
                 continue
+            # neutral tone in the key: the char's full tone counts as the same tone (PRD §X)
+            if py[-1] == "0" and user_py[-1] in full_tones.get((char, key_py[:-1]), ()):
+                user_py = user_py[:-1] + "0"
+            if py == ERHUA_KEY and user_py in ERHUA_ALTERNATIVES:
+                user_py = py
             if user_py == py:
                 unit_errors.append(PinyinError.CORRECT)
                 continue
@@ -176,6 +196,9 @@ MAX_KEYBOARD_DIST = 9
 
 def ch_dist(correct_ch: str, user_ch: str) -> float:
     """Calculates keyboard Euclidean distance between correct and user-given characters."""
+    # not a letter key (e.g. a stray Chinese character): as far as it gets
+    if user_ch.lower() not in QWERTY_COORDS:
+        return 1
     pos_correct = QWERTY_COORDS[correct_ch.lower()]
     pos_user = QWERTY_COORDS[user_ch.lower()]
     return dist(pos_correct, pos_user) / MAX_KEYBOARD_DIST
@@ -185,16 +208,12 @@ def ch_dist(correct_ch: str, user_ch: str) -> float:
 # Trim & Segment Module
 # ------------------------------
 def trim_and_seg(user_passage: str):
-    seg = split(r"(?<=\d|\-)", user_passage)
+    """Splits a submission into syllables, each ending at a tone digit or a '-' skip."""
     seg_user_passage = []
-
-    # remove spaces & punctuation entirely (except designated skip character '-')
-    for char_pinyin in seg:
-        not_allowed_chars = (punctuation + whitespace).replace("-", "")
-        seg_user_passage.append(
-            char_pinyin.translate(str.maketrans("", "", not_allowed_chars)).lower()
-        )
-
-    # remove any empty pinyin (split() always gives a last one as "")
-    seg_user_passage = [char_pinyin for char_pinyin in seg_user_passage if char_pinyin]
+    for char_pinyin in split(r"(?<=\d|\-)", user_passage):
+        # keep letters, digits & '-' only: drops spaces and punctuation, Chinese included
+        trimmed = "".join(ch for ch in char_pinyin if ch.isalnum() or ch == "-")
+        # split() always gives a last one as ""
+        if trimmed:
+            seg_user_passage.append(normalize_umlaut(trimmed.lower()))
     return seg_user_passage

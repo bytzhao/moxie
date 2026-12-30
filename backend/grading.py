@@ -38,7 +38,8 @@ TOTAL OUTPUT TO FRONTEND:
 from datetime import datetime
 from re import findall
 
-from sqlalchemy import select
+from sqlalchemy import update
+from sqlalchemy.orm import Session
 
 from backend.csm import csm, find_ind_chars_demote
 from backend.levenshtein import levenshtein, trim_and_seg
@@ -118,40 +119,47 @@ def grade(
     if timestamp is None:
         timestamp = datetime.now()
 
-    # (1) Passage DB Fetch & Validation
-    # fetch passage answer key and check conditions
-    serial_answer_key = fetch_passage(passage_id, user_id)
+    # one transaction for the whole grade: it's either fully saved, or (on any error) not at all
+    with SessionLocal.begin() as session:
+        # (1) Passage DB Fetch & Validation
+        # fetch passage answer key and check conditions
+        serial_answer_key = fetch_passage(session, passage_id, user_id)
 
-    # generate template list[VocabUnit] w/ chars & py seeded
-    vocab_error_list = read_answer_key(serial_answer_key)
+        # generate template list[VocabUnit] w/ chars & py seeded
+        vocab_error_list = read_answer_key(session, serial_answer_key)
 
-    # (1.5) - check user_passage len (trim steps) matches EXACTLY DB passage
-    len_answer_key = 0
-    for vocab_unit in vocab_error_list:
-        len_answer_key += len(vocab_unit.chars)
-    if not len(trim_and_seg(user_passage)) == len_answer_key:
-        raise UserPassageLenError(trim_and_seg(user_passage), len_answer_key)
+        # (1.5) - check user_passage len (trim steps) matches EXACTLY DB passage
+        len_answer_key = 0
+        for vocab_unit in vocab_error_list:
+            len_answer_key += len(vocab_unit.chars)
+        if not len(trim_and_seg(user_passage)) == len_answer_key:
+            raise UserPassageLenError(trim_and_seg(user_passage), len_answer_key)
 
-    # (2) Levenshtein Distance Grading
-    vocab_error_list = levenshtein(user_passage, vocab_error_list)
+        # (2) Levenshtein Distance Grading
+        vocab_error_list = levenshtein(user_passage, vocab_error_list)
 
-    # (3) Generate Individual Chars to Demote
-    ind_chars_demote = find_ind_chars_demote(vocab_error_list, user_id)
+        # (3) Mark Passage as Graded (first write, so a simultaneous second submission is refused)
+        mark_passage_graded(session, passage_id)
 
-    # (3.5) Condense List for Appearances + CSM
-    # maps vocab_id -> a VocabErrorGroup (tuple of chars + list of all error occurrences)
-    condensed_vocab_error_dict = condense_vocab_errors(vocab_error_list)
+        # (4) Find Individual Chars Missed Inside Compounds (logged AND demoted)
+        ind_chars_demote = find_ind_chars_demote(session, vocab_error_list, user_id)
 
-    # (4) Log New Appearances
-    log_appearances(condensed_vocab_error_dict, passage_id, timestamp, user_id)
+        # (4.5) Condense List for Appearances + CSM
+        # maps vocab_id -> a VocabErrorGroup (tuple of chars + list of all error occurrences)
+        condensed_vocab_error_dict = condense_vocab_errors(
+            vocab_error_list + ind_chars_demote
+        )
 
-    # (5) CSM Promotions & Demotions
-    # TODO (perf): refactor CSM to take condensed dict - no need for its own bespoke dict creation
-    promo_demo_dict = csm(vocab_error_list + ind_chars_demote, user_id, timestamp)
+        # (5) Log New Appearances
+        log_appearances(
+            session, condensed_vocab_error_dict, passage_id, timestamp, user_id
+        )
 
-    # (6) Mark Passage as Graded
-    # TODO: session-handling for (4)->(6) to account for partial-complete raises
-    mark_passage_graded(passage_id)
+        # (6) CSM Promotions & Demotions
+        # TODO (perf): refactor CSM to take condensed dict - no need for its own bespoke dict creation
+        promo_demo_dict = csm(
+            session, vocab_error_list + ind_chars_demote, user_id, timestamp
+        )
 
     return vocab_error_list, promo_demo_dict
 
@@ -159,51 +167,47 @@ def grade(
 # ------------------------------
 # Passage Fetch & De-Serialization
 # ------------------------------
-def fetch_passage(passage_id: int, user_id: int):
-    with SessionLocal() as session:
-        passage = (
-            session.query(Passages)
-            .filter(Passages.passage_id == passage_id)
-            .one_or_none()
-        )
+def fetch_passage(session: Session, passage_id: int, user_id: int):
+    passage = (
+        session.query(Passages).filter(Passages.passage_id == passage_id).one_or_none()
+    )
 
-        # passage doesn't exist
-        if passage is None:
-            raise PassageNotFoundError(passage_id)
+    # passage doesn't exist
+    if passage is None:
+        raise PassageNotFoundError(passage_id)
 
-        # user id doesn't match
-        if passage.user_id != user_id:
-            raise PassageUserIDMismatchError(passage_id, user_id)
+    # user id doesn't match
+    if passage.user_id != user_id:
+        raise PassageUserIDMismatchError(passage_id, user_id)
 
-        # passage has already been graded
-        if passage.state is PassageState.GRADED:
-            raise PassageAlreadyGradedError(passage_id)
+    # passage has already been graded
+    if passage.state is PassageState.GRADED:
+        raise PassageAlreadyGradedError(passage_id)
 
-        # otherwise, safe to return answer key
-        return passage.answer_key
+    # otherwise, safe to return answer key
+    return passage.answer_key
 
 
-def read_answer_key(answer_key: str):
+def read_answer_key(session: Session, answer_key: str):
     vocab_error_list = []
 
     # split str via commas into list of int IDs
     vocab_id_list = answer_key.split(",")
 
-    with SessionLocal() as session:
-        for vocab_id in vocab_id_list:
-            hsk_unit = (
-                session.query(HskVocabulary)
-                .filter(HskVocabulary.vocab_id == int(vocab_id))
-                .first()
+    for vocab_id in vocab_id_list:
+        hsk_unit = (
+            session.query(HskVocabulary)
+            .filter(HskVocabulary.vocab_id == int(vocab_id))
+            .first()
+        )
+        vocab_error_list.append(
+            VocabUnit(
+                vocab_id=hsk_unit.vocab_id,
+                chars=tuple(hsk_unit.simp_man_word),
+                pinyin=tuple(findall(r".*?\d", hsk_unit.pinyin.lower())),
+                error_type=(None,) * len(tuple(hsk_unit.simp_man_word)),
             )
-            vocab_error_list.append(
-                VocabUnit(
-                    vocab_id=hsk_unit.vocab_id,
-                    chars=tuple(hsk_unit.simp_man_word),
-                    pinyin=tuple(findall(r".*?\d", hsk_unit.pinyin.lower())),
-                    error_type=(None,) * len(tuple(hsk_unit.simp_man_word)),
-                )
-            )
+        )
     return vocab_error_list
 
 
@@ -230,6 +234,7 @@ def condense_vocab_errors(vocab_error_list: list[VocabUnit]):
 # Log Appearances
 # ------------------------------
 def log_appearances(
+    session: Session,
     condensed_vocab_error_dict: dict,
     passage_id: int,
     timestamp: datetime,
@@ -237,37 +242,39 @@ def log_appearances(
 ):
     # appearances needs:
     # vocab id, user id, passage id, memory score, timestamp
-    with SessionLocal() as session:
-        for id, group in condensed_vocab_error_dict.items():
-            # compute average score from errors:
-            avg_mem_score = 0
-            for err in group.error_list:
-                if err == 0:
-                    avg_mem_score += 1
-                elif err < 5:
-                    avg_mem_score += 0.5
-            avg_mem_score /= len(group.error_list)
+    for id, group in condensed_vocab_error_dict.items():
+        # compute average score from errors:
+        avg_mem_score = 0
+        for err in group.error_list:
+            if err == 0:
+                avg_mem_score += 1
+            elif err < 5:
+                avg_mem_score += 0.5
+        avg_mem_score /= len(group.error_list)
 
-            row = Appearances(
-                vocab_id=id,
-                user_id=user_id,
-                passage_id=passage_id,
-                memory_score=avg_mem_score,
-                timestamp=timestamp,
-            )
+        row = Appearances(
+            vocab_id=id,
+            user_id=user_id,
+            passage_id=passage_id,
+            memory_score=avg_mem_score,
+            timestamp=timestamp,
+        )
 
-            session.add(row)
-        session.commit()
+        session.add(row)
 
 
 # ------------------------------
 # Update Passage State
 # ------------------------------
-def mark_passage_graded(passage_id: int):
-    with SessionLocal() as session:
-        passage_select = select(Passages).where(Passages.passage_id == passage_id)
-        passage_row = session.scalars(passage_select).first()
-
-        # can assume passage exists -> edit directly
-        passage_row.state = PassageState.GRADED
-        session.commit()
+def mark_passage_graded(session: Session, passage_id: int):
+    """Claims the passage. Raises if another submission graded it since fetch_passage()."""
+    claimed = session.execute(
+        update(Passages)
+        .where(
+            Passages.passage_id == passage_id,
+            Passages.state == PassageState.SENT_TO_USER,
+        )
+        .values(state=PassageState.GRADED)
+    )
+    if claimed.rowcount == 0:
+        raise PassageAlreadyGradedError(passage_id)

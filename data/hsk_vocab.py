@@ -10,6 +10,7 @@ Functionality:
     fields per reading instead of a bare pinyin string.
 """
 
+import re
 from collections import Counter, namedtuple
 from pathlib import Path
 
@@ -40,6 +41,24 @@ def _load_hsk_vocab(path):
 # actual generation - path explicitly defined (running w/ CWD = potential FileNotFound)
 HSK_TXT_PATH = Path(__file__).parent / "hsk30.txt"
 HSK_VOCAB = _load_hsk_vocab(HSK_TXT_PATH)
+
+
+def _load_full_tones(vocab):
+    """(char, syllable without tone) -> full tones 1-4 that char has anywhere in the list.
+    E.g. ("是", "shi") -> {"4"}, although 还是 itself is listed as hai2shi0."""
+    full_tones = {}
+    for word, entries in vocab.items():
+        for entry in entries:
+            syllables = re.findall(r".*?\d", entry.pinyin.lower())
+            for char, syllable in zip(word, syllables, strict=True):
+                if syllable[-1] != "0":
+                    full_tones.setdefault((char, syllable[:-1]), set()).add(
+                        syllable[-1]
+                    )
+    return full_tones
+
+
+FULL_TONES = _load_full_tones(HSK_VOCAB)
 
 
 # ---------------------------
