@@ -2,15 +2,15 @@
 
 **Goal:** the first usable version. Generate passage → type pinyin → submit → see results → vocab profile updates, deployed for personal use. See PRD §XVI for milestone framing.
 
-**Status (December 30th, 2026):** grading works end to end through the API. Word selection, recency scoring and the segmenter rewrite are done on `feat/fpg-pipeline`, which is not merged into `main`. No passage has been generated with Claude yet, and the frontend files are empty.
+**Status (December 30th, 2026):** grading works end to end through the API. Word selection, recency scoring and the segmenter rewrite are done on `feat/fpg-pipeline`, which is not merged into `main`. The 20-passage experiment has been run; passage generation isn't wired into the app yet, and the frontend files are empty.
 
 ## First usable version
 
-### 1. The 20-passage experiment (next)
+### 1. The 20-passage experiment
 - [x] minimal generation prompt + Claude call (PRD §VIII.C steps 2–3), enough to run the experiment
-- [ ] generate about 20 real passages using word lists from `get_elligible_ids()`
-- [ ] run each through the segmenter; record pass/fail, error type and offending words
-- [ ] report how often and why passages fail
+- [x] generate about 20 real passages using word lists from `get_elligible_ids()`
+- [x] run each through the segmenter; record pass/fail, error type and offending words
+- [x] report how often and why passages fail: 7 of 20 failed, all on compounds built entirely from known words (拿走, 穿着, 不难...). No non-HSK words. Raw data in `experiments/results/`.
 - [ ] decide how much of the retry, ID-resolution and reprompt design (PRD §VIII.C) is needed, and record it in the PRD Decision Log
 
 ### 2. Passage generation
