@@ -19,7 +19,7 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from backend.csm import CSMUpdate
+from backend.csm import CSMUpdate, csm
 from backend.grading import (
     PassageAlreadyGradedError,
     PassageNotFoundError,
@@ -49,15 +49,12 @@ TEST_TIMESTAMP = datetime(2026, 1, 1, 12, 0, 0)
 # ---------------
 @pytest.fixture
 def test_session_factory(monkeypatch):
-    """Points grade()'s entire call chain (grading.py + csm.py) at a throwaway
-    in-memory DB instead of moxie.db. Two modules import SessionLocal separately
-    (backend.grading for log_appearances, backend.csm for csm()/find_ind_chars_demote),
-    so both need patching to share the same fake engine."""
+    """Points grade() at a throwaway in-memory DB instead of moxie.db. grade() opens the
+    one session that its whole call chain (grading.py + csm.py) shares."""
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     TestSessionLocal = sessionmaker(bind=engine)
     monkeypatch.setattr("backend.grading.SessionLocal", TestSessionLocal)
-    monkeypatch.setattr("backend.csm.SessionLocal", TestSessionLocal)
     return TestSessionLocal
 
 
@@ -507,7 +504,8 @@ def test_fetch_passage_errors(
         session.commit()
 
     with pytest.raises(expected_exception):
-        fetch_passage(requested_passage_id, requested_user_id)
+        with test_session_factory() as session:
+            fetch_passage(session, requested_passage_id, requested_user_id)
 
 
 # ---------------
@@ -626,3 +624,88 @@ def test_compound_char_appearances(
             select(Appearances.vocab_id, Appearances.memory_score)
         ).all()
     assert {row.vocab_id: row.memory_score for row in rows} == expected_scores
+
+
+# ---------------
+# All-or-Nothing Grading
+# ---------------
+@pytest.fixture
+def one_word_passage(test_session_factory):
+    """An ungraded passage: just 我, currently Familiar +2 (one correct answer from Solid)."""
+    with test_session_factory.begin() as session:
+        session.add(
+            Users(
+                user_id=USER_ID,
+                user_name="Stephen Dedalus",
+                user_email="sdedalus@gmail.com",
+                created_time=TEST_TIMESTAMP,
+            )
+        )
+        session.add(
+            HskVocabulary(
+                vocab_id=1,
+                simp_man_word="我",
+                pinyin="wo3",
+                hsk_level="1",
+                trad_man_word="-",
+                sense="",
+            )
+        )
+        session.flush()
+        session.add(
+            UserVocab(
+                user_id=USER_ID,
+                vocab_id=1,
+                status_tier=StatusTier.FAMILIAR,
+                points=2,
+                last_encounter_time=TEST_TIMESTAMP,
+            )
+        )
+        session.add(
+            Passages(
+                passage_id=PASSAGE_ID,
+                user_id=USER_ID,
+                state=PassageState.SENT_TO_USER,
+                answer_key="1",
+            )
+        )
+    return test_session_factory
+
+
+def _state(s_maker):
+    with s_maker() as session:
+        word = session.get(UserVocab, (USER_ID, 1))
+        return (
+            session.get(Passages, PASSAGE_ID).state,
+            word.status_tier,
+            word.points,
+            len(session.scalars(select(Appearances)).all()),
+        )
+
+
+def test_crash_partway_saves_nothing_and_can_be_resubmitted(
+    one_word_passage, monkeypatch
+):
+    def csm_then_crash(*args):
+        csm(*args)
+        raise RuntimeError("crash after every write")
+
+    before = _state(one_word_passage)
+    with monkeypatch.context() as patch:
+        patch.setattr("backend.grading.csm", csm_then_crash)
+        with pytest.raises(RuntimeError):
+            grade(PASSAGE_ID, "wo3", USER_ID, TEST_TIMESTAMP)
+    assert _state(one_word_passage) == before
+
+    grade(PASSAGE_ID, "wo3", USER_ID, TEST_TIMESTAMP)
+    assert _state(one_word_passage) == (PassageState.GRADED, StatusTier.SOLID, 0, 1)
+
+
+def test_simultaneous_second_submission_changes_nothing(one_word_passage, monkeypatch):
+    # the second submission read the passage before the first one finished
+    monkeypatch.setattr("backend.grading.fetch_passage", lambda *args: "1")
+    grade(PASSAGE_ID, "wo3", USER_ID, TEST_TIMESTAMP)
+    after_first = _state(one_word_passage)
+    with pytest.raises(PassageAlreadyGradedError):
+        grade(PASSAGE_ID, "wo3", USER_ID, TEST_TIMESTAMP)
+    assert _state(one_word_passage) == after_first

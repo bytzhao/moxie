@@ -32,7 +32,7 @@
 - [x] tie-breaking: recency-score ties are broken randomly (PRD §VII)
 - [x] compound → character appearances: logged when an already-seen character with matching pinyin is missed (PRD §VII)
 - [x] neutral tones: the character's full tone is accepted too (PRD §X)
-- [ ] `grade()` commits in several separate sessions, so a crash partway leaves a half-applied grade
+- [x] `grade()` saves everything in one transaction, so a crash partway leaves the passage ungraded and the profile untouched
 - [ ] `data/seed.py` is not safe to re-run: it duplicates the whole `hsk_vocab` table
 - [ ] per-word queries in `compute_recency_scores()` and `seed_claude_triples()`
 

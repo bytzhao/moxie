@@ -5,9 +5,10 @@ Writes promotions/demotions to DB from grading verdicts.
 from dataclasses import dataclass
 from datetime import datetime
 
+from sqlalchemy.orm import Session
+
 from backend.models import HskVocabulary, UserVocab
 from backend.schemas import PinyinError, StatusTier, VocabUnit
-from data.db import SessionLocal
 
 
 @dataclass
@@ -30,8 +31,13 @@ TIER_STREAK_CEILING = {
 # ---------------------
 # CSM Orchestrator
 # ---------------------
-def csm(vocab_error_list: list[VocabUnit], user_id: int, timestamp: datetime):
-    """Orchestrates CSM changes to AVD."""
+def csm(
+    session: Session,
+    vocab_error_list: list[VocabUnit],
+    user_id: int,
+    timestamp: datetime,
+):
+    """Orchestrates CSM changes to AVD. The caller's session commits them."""
     # (1) Generate unique dict w/ vocab units (takes max error)
     csm_updates_dict = {}
 
@@ -51,26 +57,22 @@ def csm(vocab_error_list: list[VocabUnit], user_id: int, timestamp: datetime):
             )
 
     # (2) Apply DB promotions/demotions
-    with SessionLocal() as session:
-        for vocab_id, csm_update in csm_updates_dict.items():
-            # read entire row using FKs
-            row = session.get(UserVocab, (user_id, vocab_id))
+    for vocab_id, csm_update in csm_updates_dict.items():
+        # read entire row using FKs
+        row = session.get(UserVocab, (user_id, vocab_id))
 
-            # write initial status (dict)
-            csm_update.initial_status = row.status_tier
+        # write initial status (dict)
+        csm_update.initial_status = row.status_tier
 
-            # update DB tier + streak
-            row.status_tier, row.points = compute_new_status(
-                row.status_tier, row.points, csm_update.error_type
-            )
-            row.last_encounter_time = timestamp
+        # update DB tier + streak
+        row.status_tier, row.points = compute_new_status(
+            row.status_tier, row.points, csm_update.error_type
+        )
+        row.last_encounter_time = timestamp
 
-            # write final status & streak (dict)
-            csm_update.final_status = row.status_tier
-            csm_update.final_points = row.points
-
-        # commit all changes
-        session.commit()
+        # write final status & streak (dict)
+        csm_update.final_status = row.status_tier
+        csm_update.final_points = row.points
 
     # (3) Filter non tier-change units
     promo_demo_dict = {
@@ -125,40 +127,40 @@ def compute_new_status(
 # ---------------------
 # Find Ind. Chars to Demote
 # ---------------------
-def find_ind_chars_demote(vocab_error_list: list[VocabUnit], user_id: int):
+def find_ind_chars_demote(
+    session: Session, vocab_error_list: list[VocabUnit], user_id: int
+):
     """Parses Levenshtein-passed list[VocabUnit] and creates separate list[VocabUnit] for individual chars demoted."""
     ind_chars_error_list = []
 
-    # open a session to query individual characters
-    with SessionLocal() as session:
-        # iterate through each vocab unit & character
-        for vocab_unit in vocab_error_list:
-            for char, py, error in zip(
-                vocab_unit.chars, vocab_unit.pinyin, vocab_unit.error_type, strict=True
-            ):
-                # if (1) error WASN'T made on this char or (2) this is already indiv char, keep going
-                if error == PinyinError.CORRECT or len(vocab_unit.chars) == 1:
-                    continue
+    # iterate through each vocab unit & character
+    for vocab_unit in vocab_error_list:
+        for char, py, error in zip(
+            vocab_unit.chars, vocab_unit.pinyin, vocab_unit.error_type, strict=True
+        ):
+            # if (1) error WASN'T made on this char or (2) this is already indiv char, keep going
+            if error == PinyinError.CORRECT or len(vocab_unit.chars) == 1:
+                continue
 
-                # try to find this char in the vocab (same char AND same pinyin)
-                row = (
-                    session.query(HskVocabulary)
-                    .join(UserVocab, UserVocab.vocab_id == HskVocabulary.vocab_id)
-                    .filter(
-                        UserVocab.user_id == user_id,
-                        UserVocab.status_tier != StatusTier.NOT_ENCOUNTERED,
-                        HskVocabulary.simp_man_word == char,
-                        HskVocabulary.pinyin == py,
-                    )
-                    .first()
+            # try to find this char in the vocab (same char AND same pinyin)
+            row = (
+                session.query(HskVocabulary)
+                .join(UserVocab, UserVocab.vocab_id == HskVocabulary.vocab_id)
+                .filter(
+                    UserVocab.user_id == user_id,
+                    UserVocab.status_tier != StatusTier.NOT_ENCOUNTERED,
+                    HskVocabulary.simp_man_word == char,
+                    HskVocabulary.pinyin == py,
                 )
+                .first()
+            )
 
-                # if (1) char exists by itself and (2) HAS been encountered, append to the end
-                if row is not None:
-                    ind_chars_error_list.append(
-                        VocabUnit(
-                            row.vocab_id, (row.simp_man_word,), (row.pinyin,), (error,)
-                        )
+            # if (1) char exists by itself and (2) HAS been encountered, append to the end
+            if row is not None:
+                ind_chars_error_list.append(
+                    VocabUnit(
+                        row.vocab_id, (row.simp_man_word,), (row.pinyin,), (error,)
                     )
+                )
 
     return ind_chars_error_list

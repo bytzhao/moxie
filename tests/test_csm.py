@@ -1,7 +1,7 @@
 """
 To Test:
 - CSM orchestrator (csm()) - both its return value AND its actual DB writes
-- uses an in-memory SQLite DB per test (via monkeypatch), never the real moxie.db
+- uses an in-memory SQLite DB per test per test, never the real moxie.db
 """
 
 from datetime import datetime
@@ -19,15 +19,13 @@ from backend.schemas import PinyinError, StatusTier, VocabUnit
 # Isolated DB Fixture
 # ---------------
 @pytest.fixture
-def test_session_factory(monkeypatch):
-    """Points csm()'s SessionLocal at a throwaway in-memory DB instead of moxie.db."""
+def test_session_factory():
+    """Sessions on a throwaway in-memory DB instead of moxie.db."""
     # NOTE: fixtures aren't called, but just silently passing into test func is fine
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     TestSessionLocal = sessionmaker(bind=engine)
 
-    # sneakily replaces csm's SessionLocal from data/db.py w/ new sessionmaker pointing to custom db
-    monkeypatch.setattr("backend.csm.SessionLocal", TestSessionLocal)
     return TestSessionLocal
 
 
@@ -211,7 +209,9 @@ def test_csm_full_pipe(
         session.commit()
 
     # (2) call csm(vocab_error_list, user_id) and assert its return value against expected_promo_demo.
-    assert csm(vocab_error_list, user_id, datetime.now()) == expected_promo_demo
+    with test_session_factory.begin() as session:
+        promo_demo = csm(session, vocab_error_list, user_id, datetime.now())
+    assert promo_demo == expected_promo_demo
 
     # (3) open a FRESH session via test_session_factory and re-query each vocab_id's UserVocab row
     #     to assert the actually-persisted (status_tier, points) against expected_final_rows -
@@ -372,4 +372,6 @@ def test_find_ind_chars_demote(
         session.commit()
 
     # (2) call find_ind_chars_demote(vocab_error_list, user_id) and assert its return value against expected_ind_chars
-    assert find_ind_chars_demote(vocab_error_list, user_id) == expected_ind_chars
+    with test_session_factory() as session:
+        ind_chars = find_ind_chars_demote(session, vocab_error_list, user_id)
+    assert ind_chars == expected_ind_chars
