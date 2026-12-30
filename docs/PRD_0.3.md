@@ -341,6 +341,7 @@ As previously stated, during the segmentation & passage validation step of a pas
 Promotions are obviously recorded when full correctness is observed. Demotions are split into two different kinds of errors, one light, the other severe. Slight errors are characterized by (1) genuine keyboard 
 1. **Slight Errors:** small mistakes in four categories - (1) genuine keyboard mistypes, (2) nasal swap ('n' vs. 'ng' ending), (3) the umlaut omission (typing u for ü; both `v` and `ü` are accepted as correct ways to type ü), and (4) retroflex blur ('zh' vs. 'z', 'ch' vs. 'c', etc.)
     - **Neutral tones:** where the HSK list marks a syllable neutral (`0`), the character's full tone is accepted as correct too: 还是 is listed as `hai2 shi0`, and `hai2 shi4` is also correct. The full tone is any tone the character has on that same syllable elsewhere in the HSK list. If it has none (们 `men0`), only `0` is correct. The reverse does not hold: `0` for a full-tone syllable is a tone error.
+    - **儿 endings:** the HSK list writes the 儿 in words like 画儿 as its own syllable, `r0`. `er0` and `er2` are correct too. Where 儿 is a full syllable (女儿 `nü3 er2`), `r0` is still an error.
 2. **Severe Errors:** tone mistakes or anything else not falling into the 4 error categories categorized under slight mistakes
     - **Skips:** also categorized as severe errors and receiving identical CSM treatment. However, is differentiated as its own category in the appearance database, in the case that future phases may apply different analysis in FPG recency calculations.
 Under this framework, errors are evaluated under the 4 categories. If none flag, they are categorized as severe as an "else catch-all".
@@ -626,3 +627,5 @@ Each entry records what was decided, why, and what evidence would justify reopen
         - **Revisit if:** real use shows `u` for ü is a genuine knowledge gap rather than a slip.
     - ***A character's full tone is accepted where the HSK list has a neutral one.*** Many people type `hai2 shi4` for 还是, and a severe error would demote a word I can read. Accepted cost: Moxie doesn't teach which syllables are neutral.
         - **Revisit if:** I want to train neutral tones specifically.
+    - ***`er0` and `er2` are accepted where the HSK list writes 儿 as `r0`.*** `r0` is a quirk of the list's notation, and a severe error for typing `er` would demote a word I can read.
+        - **Revisit if:** I want to train 儿 endings specifically.

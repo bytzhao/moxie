@@ -11,6 +11,10 @@ from data.hsk_vocab import FULL_TONES
 
 LEV_DIST_THRESHOLD = 0.25
 
+# the HSK list writes the 儿 in words like 画儿 as r0; er0 and er2 are correct too (PRD §X)
+ERHUA_KEY = "r0"
+ERHUA_ALTERNATIVES = {"er0", "er2"}
+
 
 def normalize_umlaut(pinyin: str) -> str:
     """Maps ü to v. The DB stores ü, users may type either; both are correct (PRD §X)."""
@@ -48,6 +52,8 @@ def levenshtein(
             # neutral tone in the key: the char's full tone counts as the same tone (PRD §X)
             if py[-1] == "0" and user_py[-1] in full_tones.get((char, key_py[:-1]), ()):
                 user_py = user_py[:-1] + "0"
+            if py == ERHUA_KEY and user_py in ERHUA_ALTERNATIVES:
+                user_py = py
             if user_py == py:
                 unit_errors.append(PinyinError.CORRECT)
                 continue

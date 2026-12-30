@@ -269,6 +269,24 @@ def test_neutral_tone(chars, key, typed, expected):
 
 
 # ---------------
+# 儿 Endings (PRD §X: r0, er0 and er2 are all correct for a 儿 listed as r0)
+# ---------------
+@pytest.mark.parametrize(
+    "chars, key, typed, expected",
+    [
+        ("画儿", ("hua4", "r0"), "hua4 r0", (0, 0)),
+        ("画儿", ("hua4", "r0"), "hua4 er0", (0, 0)),
+        ("画儿", ("hua4", "r0"), "hua4 er2", (0, 0)),
+        ("画儿", ("hua4", "r0"), "hua4 er4", (0, PinyinError.TONE_ERROR)),
+        ("女儿", ("nü3", "er2"), "nv3 r0", (0, PinyinError.TONE_ERROR)),
+    ],
+)
+def test_erhua(chars, key, typed, expected):
+    unit = VocabUnit(1, tuple(chars), key, (None,) * len(key))
+    assert levenshtein(typed, [unit])[0].error_type == expected
+
+
+# ---------------
 # Trimming (PRD §VIII: everything except the pinyin is trimmed)
 # ---------------
 @pytest.mark.parametrize(
