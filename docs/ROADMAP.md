@@ -7,7 +7,7 @@
 ## First usable version
 
 ### 1. The 20-passage experiment (next)
-- [ ] minimal generation prompt + Claude call (PRD §VIII.C steps 2–3), enough to run the experiment
+- [x] minimal generation prompt + Claude call (PRD §VIII.C steps 2–3), enough to run the experiment
 - [ ] generate about 20 real passages using word lists from `get_elligible_ids()`
 - [ ] run each through the segmenter; record pass/fail, error type and offending words
 - [ ] report how often and why passages fail
