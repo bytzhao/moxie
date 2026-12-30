@@ -5,7 +5,6 @@ levenshtein.py - applies the Levenshtein distance algorithm on a user's pinyin r
 from collections.abc import Mapping
 from math import dist
 from re import split
-from string import punctuation, whitespace
 
 from backend.schemas import PinyinError, VocabUnit
 from data.hsk_vocab import FULL_TONES
@@ -191,6 +190,9 @@ MAX_KEYBOARD_DIST = 9
 
 def ch_dist(correct_ch: str, user_ch: str) -> float:
     """Calculates keyboard Euclidean distance between correct and user-given characters."""
+    # not a letter key (e.g. a stray Chinese character): as far as it gets
+    if user_ch.lower() not in QWERTY_COORDS:
+        return 1
     pos_correct = QWERTY_COORDS[correct_ch.lower()]
     pos_user = QWERTY_COORDS[user_ch.lower()]
     return dist(pos_correct, pos_user) / MAX_KEYBOARD_DIST
@@ -200,18 +202,12 @@ def ch_dist(correct_ch: str, user_ch: str) -> float:
 # Trim & Segment Module
 # ------------------------------
 def trim_and_seg(user_passage: str):
-    seg = split(r"(?<=\d|\-)", user_passage)
+    """Splits a submission into syllables, each ending at a tone digit or a '-' skip."""
     seg_user_passage = []
-
-    # remove spaces & punctuation entirely (except designated skip character '-')
-    for char_pinyin in seg:
-        not_allowed_chars = (punctuation + whitespace).replace("-", "")
-        seg_user_passage.append(
-            normalize_umlaut(
-                char_pinyin.translate(str.maketrans("", "", not_allowed_chars)).lower()
-            )
-        )
-
-    # remove any empty pinyin (split() always gives a last one as "")
-    seg_user_passage = [char_pinyin for char_pinyin in seg_user_passage if char_pinyin]
+    for char_pinyin in split(r"(?<=\d|\-)", user_passage):
+        # keep letters, digits & '-' only: drops spaces and punctuation, Chinese included
+        trimmed = "".join(ch for ch in char_pinyin if ch.isalnum() or ch == "-")
+        # split() always gives a last one as ""
+        if trimmed:
+            seg_user_passage.append(normalize_umlaut(trimmed.lower()))
     return seg_user_passage

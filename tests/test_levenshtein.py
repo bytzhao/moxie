@@ -6,7 +6,7 @@ To Test:
 
 import pytest
 
-from backend.levenshtein import levenshtein
+from backend.levenshtein import levenshtein, trim_and_seg
 from backend.schemas import PinyinError, VocabUnit
 
 # ---------------
@@ -266,3 +266,24 @@ def test_umlaut_input(key, typed, expected):
 def test_neutral_tone(chars, key, typed, expected):
     unit = VocabUnit(1, tuple(chars), key, (None,) * len(key))
     assert levenshtein(typed, [unit])[0].error_type == expected
+
+
+# ---------------
+# Trimming (PRD §VIII: everything except the pinyin is trimmed)
+# ---------------
+@pytest.mark.parametrize(
+    "typed, expected",
+    [
+        ("ni3hao3", ["ni3", "hao3"]),
+        ("Ni3, hao3!\n- ma0", ["ni3", "hao3", "-", "ma0"]),
+        ("“ni3，hao3。”ma0？", ["ni3", "hao3", "ma0"]),
+        ("  ", []),
+    ],
+)
+def test_trim_and_seg(typed, expected):
+    assert trim_and_seg(typed) == expected
+
+
+def test_stray_chinese_character_is_wrong_not_a_crash():
+    unit = VocabUnit(1, ("中",), ("zhong1",), (None,))
+    assert levenshtein("中1", [unit])[0].error_type == (PinyinError.FORGOT,)
