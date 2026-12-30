@@ -40,15 +40,15 @@ The PRD is the source of truth for behavior. Read the relevant section before ch
 ## IV. Stack
 Keep the current stack; switching would only slow things down.
 - **Backend:** Python 3.14, FastAPI
-- **Database:** SQLite via SQLAlchemy. `data/moxie.db` (gitignored) holds per-user state. `data/hsk30.txt` is the static HSK 3.0 list it is seeded from.
+- **Database:** SQLite via SQLAlchemy. `~/Moxie/data/moxie.db` holds my real per-user state; `data/moxie.db` (gitignored) is the development copy. `data/hsk30.txt` is the static HSK 3.0 list it is seeded from.
 - **Frontend:** vanilla HTML, CSS and JavaScript
 - **LLM:** Claude Sonnet, inside passage generation only, including asking which reading an ambiguous word has. Validation, grading and vocabulary updates are deterministic code.
 
-**Commands** (inside `.venv`): `pytest`, `ruff check .`, `ruff format --check .` (CI runs all three). `uvicorn backend.main:moxie` runs the app at http://127.0.0.1:8000. `python -m data.seed` seeds a new DB, and refuses to touch one that is already seeded.
+**Commands** (inside `.venv`): `pytest`, `ruff check .`, `ruff format --check .` (CI runs all three). `uvicorn backend.main:moxie --reload --port 8001` runs a dev server. `./deploy/install.sh` updates the live app (port 8000, ask first); see [docs/DEPLOY.md](docs/DEPLOY.md). `python -m data.seed` seeds a new DB, and refuses to touch one that is already seeded.
 
 ## V. Current Phase
 Building the first usable version: generate passage → type pinyin → submit → see results → vocab profile updates.
 - **Done (not merged):** the whole loop works in the browser locally: `POST /api/fpg`, `POST /api/grade`, and the three plain pages.
-- **Next:** deployment (roadmap §5).
+- **Next:** phone access through Tailscale (roadmap §5).
 - **Deferred:** live caret and keystroke color-coding. The first UI is plain and clean.
 - **After it ships:** no new features until I've used it for two weeks.

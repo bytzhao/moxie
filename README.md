@@ -8,7 +8,7 @@
 
 Learners who speak Mandarin well often can't *read* it at the same level. The bottleneck is decoding, or looking at a character and producing its sound, which Moxie targets directly. It tracks which of the ~11,000 words in the official HSK 3.0 vocabulary you know, has Claude write a short passage built almost entirely from those words plus a handful of "frontier" words you most need to practice, and asks you to type the pinyin (romanized pronunciation, with tone numbers) for every character. Your answer is graded character by character and fed back into your vocabulary profile, which shapes the next passage.
 
-> **Status:** Phase 1 proof of concept. The full loop works in the browser on a local machine: generate a passage, type its pinyin, see the results. It isn't deployed yet. See [Roadmap](#roadmap).
+> **Status:** Phase 1 proof of concept. The full loop works in the browser on a local machine: generate a passage, type its pinyin, see the results. It isn't reachable from other devices yet. See [Roadmap](#roadmap).
 
 ---
 
@@ -102,14 +102,16 @@ ruff check . && ruff format --check .
 
 `python -m data.seed` only fills an empty database. On one that is already seeded it stops and changes nothing. If you delete the database and re-seed, restart the server, since it caches vocabulary IDs in memory.
 
-Start the app and open <http://127.0.0.1:8000>:
+Start a development server and open <http://127.0.0.1:8001>:
 
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
-uvicorn backend.main:moxie
+uvicorn backend.main:moxie --reload --port 8001
 ```
 
 Each generated passage calls the Claude API and costs a few cents.
+
+To run it in the background on a Mac and reach it from a phone, see [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Roadmap
 

@@ -2,7 +2,7 @@
 
 **Goal:** the first usable version. Generate passage → type pinyin → submit → see results → vocab profile updates, deployed for personal use. See PRD §XVI for milestone framing.
 
-**Status (December 30th, 2026):** the whole loop works in the browser on the local machine. It isn't deployed. Nothing since `main` has been merged.
+**Status (December 30th, 2026):** the app runs in the background on my Mac. Phone access through Tailscale is the last step. Nothing since `main` has been merged.
 
 ## First usable version
 
@@ -39,8 +39,9 @@
 - [x] word selection reads all words in a few queries instead of one or two per word
 
 ### 5. Deploy (next)
-- [ ] choose a host, how access is restricted, and where the SQLite file lives and is backed up
-- [ ] deploy
+- [x] choose a host: my Mac, reachable only from my own devices through Tailscale ([DEPLOY.md](DEPLOY.md))
+- [x] `deploy/install.sh`: runs in the background from `~/Moxie`, with a daily database backup
+- [ ] set up Tailscale and open Moxie on my phone
 
 Then: **no new features until it has been used for two weeks.** The clock starts once deployment is finished. If the app isn't used voluntarily three times in that window, the project stops (PRD §III).
 

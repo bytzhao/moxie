@@ -630,3 +630,5 @@ Each entry records what was decided, why, and what evidence would justify reopen
         - **Revisit if:** I want to train neutral tones specifically.
     - ***`er0` and `er2` are accepted where the HSK list writes 儿 as `r0`.*** `r0` is a quirk of the list's notation, and a severe error for typing `er` would demote a word I can read.
         - **Revisit if:** I want to train 儿 endings specifically.
+    - ***Hosted on my Mac, reachable only through Tailscale.*** Free, needs no login system, and keeps my profile on my own machine. Accepted cost: the Mac has to be awake.
+        - **Revisit if:** the Mac being asleep regularly stops me from practicing. Fly.io is the alternative.
