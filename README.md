@@ -38,7 +38,7 @@ Inside the app, Claude is used only for passage generation. Everything that deci
 **Characters with more than one pronunciation.** Most ambiguous characters are settled once they're segmented into a compound with a single reading. For the rest (e.g. 得, 长), the design looks up every HSK reading of the word and asks the model, in a separate request, which one the passage uses. The lookup index is built; the resolution step is not.
 
 **Grading that tells a slip from a gap.** Tone errors are always severe. Beyond that, the grader distinguishes systematic phonological slips from real knowledge gaps:
-- *Exact-match variants:* retroflex blur (zh/z, ch/c, sh/s), nasal confusion (n/ng) and ü typed as u are each generated as a candidate string and matched by equality. (Known bug: the ü check doesn't yet match how the database stores ü.)
+- *Exact-match variants:* retroflex blur (zh/z, ch/c, sh/s), nasal confusion (n/ng) and ü typed as u are each generated as a candidate string and matched by equality. Either v or ü is accepted for ü.
 - *Typos:* for syllables of four or more letters, a Levenshtein distance whose substitution cost is weighted by physical distance on a QWERTY keyboard. A normalized distance under a fixed threshold counts as a typo, not an error.
 
 **An explicit learner state machine.** Each word sits in one of five tiers (Not Encountered → Learning → Familiar → Solid → Mastered). Promotion requires a streak of consecutive correct answers (3 / 3 / 5). Demotion floors soften as tier rises, since well-practiced words recover faster. Errors on a compound word propagate down to the specific character that was missed, but promotions don't propagate, because recognizing a character in one word isn't evidence of recognizing it elsewhere.

@@ -30,7 +30,7 @@ Scope of the items marked † depends on the experiment.
 - [ ] `results.html`: color-coded answer vs. key, promotions and demotions
 
 ### 4. Fix before real use
-- [ ] umlaut: accept both `v` and `ü` as correct and grade `u` as a slight error (decided, PRD §X). Today `nv3` and `nu3` for 女 are both graded severe, because the DB stores `ü` and the grader expects `v`.
+- [x] umlaut: `v` and `ü` are both correct, `u` is a slight error (PRD §X)
 - [ ] new-word cap: apply the PRD's 1/2/3/4 cap by passage length in `get_new_words()` (approved). Existing tests that expect the uncapped behavior need updating.
 - [ ] tie-breaking: break recency-score ties randomly, as the PRD says (approved). The code takes the lowest vocab ID today, and one existing test expects that.
 - [ ] compound → character appearances: log them for characters with matching pinyin, as the PRD says (approved)

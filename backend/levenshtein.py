@@ -11,6 +11,11 @@ from backend.schemas import PinyinError, VocabUnit
 LEV_DIST_THRESHOLD = 0.25
 
 
+def normalize_umlaut(pinyin: str) -> str:
+    """Maps ü to v. The DB stores ü, users may type either; both are correct (PRD §X)."""
+    return pinyin.replace("ü", "v")
+
+
 # ------------------------------
 # Grading Orchestrator
 # ------------------------------
@@ -26,7 +31,7 @@ def levenshtein(user_passage: str, vocab_error_list: list[VocabUnit]):
         unit_errors = []
 
         # iterate over all chars of this unit + calculate appropriate error label
-        for py in vocab_unit.pinyin:
+        for py in map(normalize_umlaut, vocab_unit.pinyin):
             # get user pinyin for this (next) char
             user_py = next(iter_user_passage, None)
 
@@ -192,7 +197,9 @@ def trim_and_seg(user_passage: str):
     for char_pinyin in seg:
         not_allowed_chars = (punctuation + whitespace).replace("-", "")
         seg_user_passage.append(
-            char_pinyin.translate(str.maketrans("", "", not_allowed_chars)).lower()
+            normalize_umlaut(
+                char_pinyin.translate(str.maketrans("", "", not_allowed_chars)).lower()
+            )
         )
 
     # remove any empty pinyin (split() always gives a last one as "")

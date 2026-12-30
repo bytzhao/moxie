@@ -204,3 +204,26 @@ def test_levenshtein_full_pipe(user_passage, vocab_list, expected, exception):
             levenshtein(user_passage, vocab_list)
     else:
         assert levenshtein(user_passage, vocab_list) == expected
+
+
+# ---------------
+# Umlaut Input (PRD §X: v and ü are both correct for ü; u is the slight error)
+# ---------------
+@pytest.mark.parametrize("key", ["nü3", "nv3"])
+@pytest.mark.parametrize(
+    "typed, expected",
+    [
+        ("nv3", PinyinError.CORRECT),
+        ("nü3", PinyinError.CORRECT),
+        ("NÜ3", PinyinError.CORRECT),
+        ("nu3", PinyinError.UMLAUT_ERROR),
+        ("nü4", PinyinError.TONE_ERROR),
+    ],
+)
+def test_umlaut_input(key, typed, expected):
+    unit = VocabUnit(vocab_id=1, chars=("女",), pinyin=(key,), error_type=(None,))
+
+    graded = levenshtein(typed, [unit])[0]
+
+    assert graded.error_type == (expected,)
+    assert graded.pinyin == (key,)  # the key shown to the user is unchanged
