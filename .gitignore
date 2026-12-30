@@ -222,3 +222,6 @@ __marimo__/
 
 # .DS_Store everywhere
 **/.DS_Store
+
+# no requirements.lock
+requirements.lock
