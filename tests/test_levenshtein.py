@@ -227,3 +227,42 @@ def test_umlaut_input(key, typed, expected):
 
     assert graded.error_type == (expected,)
     assert graded.pinyin == (key,)  # the key shown to the user is unchanged
+
+
+# ---------------
+# Neutral Tones (PRD §X: the character's full tone is accepted when the key is neutral)
+# ---------------
+@pytest.mark.parametrize(
+    "chars, key, typed, expected",
+    [
+        pytest.param("还是", ("hai2", "shi0"), "hai2 shi0", (0, 0), id="neutral"),
+        pytest.param("还是", ("hai2", "shi0"), "hai2 shi4", (0, 0), id="full tone"),
+        pytest.param(
+            "还是",
+            ("hai2", "shi0"),
+            "hai2 shi2",
+            (0, PinyinError.TONE_ERROR),
+            id="wrong tone",
+        ),
+        pytest.param(
+            "还是",
+            ("hai2", "shi0"),
+            "hai2 si4",
+            (0, PinyinError.RETROFLEX_ERROR),
+            id="full tone doesn't hide other errors",
+        ),
+        pytest.param(
+            "是", ("shi4",), "shi0", (PinyinError.TONE_ERROR,), id="not the reverse"
+        ),
+        pytest.param(
+            "们",
+            ("men0",),
+            "men2",
+            (PinyinError.TONE_ERROR,),
+            id="no full tone in the list",
+        ),
+    ],
+)
+def test_neutral_tone(chars, key, typed, expected):
+    unit = VocabUnit(1, tuple(chars), key, (None,) * len(key))
+    assert levenshtein(typed, [unit])[0].error_type == expected

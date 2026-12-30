@@ -31,7 +31,7 @@
 - [x] new-word cap: 1/2/3/4 by passage length (PRD §VIII)
 - [x] tie-breaking: recency-score ties are broken randomly (PRD §VII)
 - [x] compound → character appearances: logged when an already-seen character with matching pinyin is missed (PRD §VII)
-- [ ] neutral-tone entries: the HSK data has 还是 as `hai2 shi0` and 主意 as `zhu3 yi0`, so typing the full tone is graded severe. Decide whether to accept both.
+- [x] neutral tones: the character's full tone is accepted too (PRD §X)
 - [ ] `grade()` commits in several separate sessions, so a crash partway leaves a half-applied grade
 - [ ] `data/seed.py` is not safe to re-run: it duplicates the whole `hsk_vocab` table
 - [ ] per-word queries in `compute_recency_scores()` and `seed_claude_triples()`

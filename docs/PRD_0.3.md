@@ -65,6 +65,7 @@
     - milestones reordered around a first usable version, starting with a 20-passage experiment. The retry, ID-resolution and reprompt design in Section VIII.C was provisional until its results came in (see below).
     - the live caret and keystroke color-coding are deferred.
     - umlaut input clarified (Section X): `v` and `ü` are both correct ways to type ü; `u` is the slight error.
+    - full tones are accepted where the HSK list has a neutral tone (Section X).
     - per-prompt budget set for passage generation (Section XV).
     - a character inside a compound is now logged as an appearance only when the user misses it and has already encountered it on its own (Section VII). Previously every compound appearance was to be logged.
     - FPG pipeline settled after the 20-passage experiment (Sections VIII.C, XIV, XIX.7): passages are segmented with known words first, ambiguous readings are resolved in one blind request, and an invalid passage is replaced by one fresh attempt instead of being edited.
@@ -339,6 +340,7 @@ As previously stated, during the segmentation & passage validation step of a pas
 ## X. Grading Specifications
 Promotions are obviously recorded when full correctness is observed. Demotions are split into two different kinds of errors, one light, the other severe. Slight errors are characterized by (1) genuine keyboard 
 1. **Slight Errors:** small mistakes in four categories - (1) genuine keyboard mistypes, (2) nasal swap ('n' vs. 'ng' ending), (3) the umlaut omission (typing u for ü; both `v` and `ü` are accepted as correct ways to type ü), and (4) retroflex blur ('zh' vs. 'z', 'ch' vs. 'c', etc.)
+    - **Neutral tones:** where the HSK list marks a syllable neutral (`0`), the character's full tone is accepted as correct too: 还是 is listed as `hai2 shi0`, and `hai2 shi4` is also correct. The full tone is any tone the character has on that same syllable elsewhere in the HSK list. If it has none (们 `men0`), only `0` is correct. The reverse does not hold: `0` for a full-tone syllable is a tone error.
 2. **Severe Errors:** tone mistakes or anything else not falling into the 4 error categories categorized under slight mistakes
     - **Skips:** also categorized as severe errors and receiving identical CSM treatment. However, is differentiated as its own category in the appearance database, in the case that future phases may apply different analysis in FPG recency calculations.
 Under this framework, errors are evaluated under the 4 categories. If none flag, they are categorized as severe as an "else catch-all".
@@ -622,3 +624,5 @@ Each entry records what was decided, why, and what evidence would justify reopen
         - **Revisit if:** a bug or missing piece blocks the core loop. Fixing that is not a new feature.
     - ***`v` and `ü` are both correct input for ü; `u` is a slight error.*** `v` is the usual keyboard stand-in, and `ü` is how the vocabulary data stores it.
         - **Revisit if:** real use shows `u` for ü is a genuine knowledge gap rather than a slip.
+    - ***A character's full tone is accepted where the HSK list has a neutral one.*** Many people type `hai2 shi4` for 还是, and a severe error would demote a word I can read. Accepted cost: Moxie doesn't teach which syllables are neutral.
+        - **Revisit if:** I want to train neutral tones specifically.

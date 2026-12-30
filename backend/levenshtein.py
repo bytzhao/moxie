@@ -2,11 +2,13 @@
 levenshtein.py - applies the Levenshtein distance algorithm on a user's pinyin response.
 """
 
+from collections.abc import Mapping
 from math import dist
 from re import split
 from string import punctuation, whitespace
 
 from backend.schemas import PinyinError, VocabUnit
+from data.hsk_vocab import FULL_TONES
 
 LEV_DIST_THRESHOLD = 0.25
 
@@ -19,7 +21,11 @@ def normalize_umlaut(pinyin: str) -> str:
 # ------------------------------
 # Grading Orchestrator
 # ------------------------------
-def levenshtein(user_passage: str, vocab_error_list: list[VocabUnit]):
+def levenshtein(
+    user_passage: str,
+    vocab_error_list: list[VocabUnit],
+    full_tones: Mapping[tuple[str, str], set[str]] = FULL_TONES,
+):
     # (1) User Response Trim & Segment
     seg_user_passage = trim_and_seg(user_passage)
 
@@ -31,7 +37,8 @@ def levenshtein(user_passage: str, vocab_error_list: list[VocabUnit]):
         unit_errors = []
 
         # iterate over all chars of this unit + calculate appropriate error label
-        for py in map(normalize_umlaut, vocab_unit.pinyin):
+        for char, key_py in zip(vocab_unit.chars, vocab_unit.pinyin, strict=True):
+            py = normalize_umlaut(key_py)
             # get user pinyin for this (next) char
             user_py = next(iter_user_passage, None)
 
@@ -39,6 +46,9 @@ def levenshtein(user_passage: str, vocab_error_list: list[VocabUnit]):
             if user_py == "-":
                 unit_errors.append(PinyinError.SKIPPED)
                 continue
+            # neutral tone in the key: the char's full tone counts as the same tone (PRD §X)
+            if py[-1] == "0" and user_py[-1] in full_tones.get((char, key_py[:-1]), ()):
+                user_py = user_py[:-1] + "0"
             if user_py == py:
                 unit_errors.append(PinyinError.CORRECT)
                 continue
