@@ -111,6 +111,12 @@ uvicorn backend.main:moxie --reload --port 8001
 
 Each generated passage calls the Claude API and costs a few cents.
 
+To work on the pages without generating anything, run the UI preview instead and open <http://127.0.0.1:8002/preview>. It serves the same `frontend/` files with sample passages and results, and uses neither Claude nor a database:
+
+```bash
+uvicorn dev.preview:preview --reload --port 8002
+```
+
 To run it in the background on a Mac and reach it from a phone, see [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Roadmap

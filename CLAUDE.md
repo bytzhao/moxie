@@ -44,7 +44,7 @@ Keep the current stack; switching would only slow things down.
 - **Frontend:** vanilla HTML, CSS and JavaScript
 - **LLM:** Claude Sonnet, inside passage generation only, including asking which reading an ambiguous word has. Validation, grading and vocabulary updates are deterministic code.
 
-**Commands** (inside `.venv`): `pytest`, `ruff check .`, `ruff format --check .` (CI runs all three). `uvicorn backend.main:moxie --reload --port 8001` runs a dev server. `./deploy/install.sh` updates the live app (port 8000, ask first); see [docs/DEPLOY.md](docs/DEPLOY.md). `python -m data.seed` seeds a new DB, and refuses to touch one that is already seeded.
+**Commands** (inside `.venv`): `pytest`, `ruff check .`, `ruff format --check .` (CI runs all three). `uvicorn backend.main:moxie --reload --port 8001` runs a dev server. `uvicorn dev.preview:preview --reload --port 8002` serves the pages with sample data at `/preview`, for UI work: no Claude calls, no database. `./deploy/install.sh` updates the live app (port 8000, ask first); see [docs/DEPLOY.md](docs/DEPLOY.md). `python -m data.seed` seeds a new DB, and refuses to touch one that is already seeded.
 
 ## V. Current Phase
 Using the first usable version: generate passage → type pinyin → submit → see results → vocab profile updates.
