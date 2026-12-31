@@ -2,7 +2,7 @@
 
 **Goal:** the first usable version. Generate passage → type pinyin → submit → see results → vocab profile updates, deployed for personal use. See PRD §XVI for milestone framing.
 
-**Status (December 30th, 2026):** the app runs in the background on my Mac. Phone access through Tailscale is the last step. Nothing since `main` has been merged.
+**Status (December 30th, 2026):** the first usable version is on `main` and runs in the background on my Mac. The two-week usage period runs from December 30th, 2026 to January 13th, 2027.
 
 ## First usable version
 
@@ -38,16 +38,16 @@
 - [x] `data/seed.py` refuses to run on a database that is already seeded
 - [x] word selection reads all words in a few queries instead of one or two per word
 
-### 5. Deploy (next)
+### 5. Deploy
 - [x] choose a host: my Mac, reachable only from my own devices through Tailscale ([DEPLOY.md](DEPLOY.md))
 - [x] `deploy/install.sh`: runs in the background from `~/Moxie`, with a daily database backup
-- [ ] set up Tailscale and open Moxie on my phone
+- [ ] optional: set up Tailscale and open Moxie on my phone (I mainly use the MacBook, so deployment counts as finished without it)
 
-Then: **no new features until it has been used for two weeks.** The clock starts once deployment is finished. If the app isn't used voluntarily three times in that window, the project stops (PRD §III).
+Then: **no new features until it has been used for two weeks.** The clock started when deployment finished on December 30th, 2026, and ends January 13th, 2027. Bug fixes are fine. If the app isn't used voluntarily three times in that window, the project stops (PRD §III).
 
 ## Done
 
-**Grading and learner state (on `main`)**
+**Grading and learner state**
 - [x] HSK 3.0 dataset, database schema, seeding and baseline calibration
 - [x] `sense` column on `hsk_vocab`; sense-only duplicates collapsed at seed
 - [x] `levenshtein.py`: tone check, slight-error variants, keyboard-weighted typo distance, tests
@@ -56,7 +56,7 @@ Then: **no new features until it has been used for two weeks.** The clock starts
 - [x] `main.py`: `GET /api/health`, `POST /api/grade`
 - [x] CI: ruff + pytest
 
-**Passage generation groundwork (on `feat/fpg-pipeline`, not merged)**
+**Passage generation groundwork**
 - [x] static unit index S1 (`load_hsk_triples_dict()`), replacing `polychars.txt`
 - [x] new-word selection: random from the lowest HSK level with unseen words
 - [x] recency scoring: time pressure, relative interaction, historical memory, combined score

@@ -122,9 +122,10 @@ To run it in the background on a Mac and reach it from a phone, see [docs/DEPLOY
 - [x] 20-passage experiment and Claude passage generation
 - [x] Plain generate / decode / results pages
 - [x] Fixes before real use
-- [ ] **Next:** deployment for personal use
+- [x] Deployment for personal use
+- [ ] **Now:** two weeks of real use (December 30th, 2026 to January 13th, 2027)
 
-After that, no new features until the app has had two weeks of real use. A live typing cursor and other extras are deferred.
+No new features until those two weeks are over. A live typing cursor and other extras are deferred.
 
 Detailed task breakdown: [docs/ROADMAP.md](docs/ROADMAP.md).
 
