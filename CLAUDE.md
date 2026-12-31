@@ -47,8 +47,8 @@ Keep the current stack; switching would only slow things down.
 **Commands** (inside `.venv`): `pytest`, `ruff check .`, `ruff format --check .` (CI runs all three). `uvicorn backend.main:moxie --reload --port 8001` runs a dev server. `./deploy/install.sh` updates the live app (port 8000, ask first); see [docs/DEPLOY.md](docs/DEPLOY.md). `python -m data.seed` seeds a new DB, and refuses to touch one that is already seeded.
 
 ## V. Current Phase
-Building the first usable version: generate passage → type pinyin → submit → see results → vocab profile updates.
-- **Done (not merged):** the whole loop works in the browser locally: `POST /api/fpg`, `POST /api/grade`, and the three plain pages.
-- **Next:** phone access through Tailscale (roadmap §5).
+Using the first usable version: generate passage → type pinyin → submit → see results → vocab profile updates.
+- **Done:** the whole loop is on `main` and installed on my Mac, which is where I mainly use it.
+- **Now:** the two-week usage period, December 30th, 2026 to January 13th, 2027. No new features until it ends; bug fixes are fine.
+- **Optional:** phone access through Tailscale (roadmap §5).
 - **Deferred:** live caret and keystroke color-coding. The first UI is plain and clean.
-- **After it ships:** no new features until I've used it for two weeks.

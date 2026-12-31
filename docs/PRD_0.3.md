@@ -95,7 +95,7 @@ The following are the goals for this phase of development. *(Revised December 30
 After the first usable version ships, no new features are added until I have used it for two weeks.
 
 Kill criterion:
-1. **Retention:** if I don't voluntarily use the app three times in the two weeks after the end-to-end loop is working and deployed, I stop. The clock starts once deployment is finished.
+1. **Retention:** if I don't voluntarily use the app three times in the two weeks after the end-to-end loop is working and deployed, I stop. The clock starts once deployment is finished: December 30th, 2026, ending January 13th, 2027.
 
 Retired on December 30th, 2026:
 - ~~**Learning:** pasting Claude Code output not reconstructable from scratch~~ - learning by handwriting the code is no longer the goal.
