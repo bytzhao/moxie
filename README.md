@@ -8,7 +8,7 @@
 
 Learners who speak Mandarin well often can't *read* it at the same level. The bottleneck is decoding, or looking at a character and producing its sound, which Moxie targets directly. It tracks which of the ~11,000 words in the official HSK 3.0 vocabulary you know, has Claude write a short passage built almost entirely from those words plus a handful of "frontier" words you most need to practice, and asks you to type the pinyin (romanized pronunciation, with tone numbers) for every character. Your answer is graded character by character and fed back into your vocabulary profile, which shapes the next passage.
 
-> **Status:** Phase 1 proof of concept. The full loop works in the browser on a local machine: generate a passage, type its pinyin, see the results. It isn't reachable from other devices yet. See [Roadmap](#roadmap).
+> **Status:** Phase 1 proof of concept. The first usable version is live: it runs in the background on my Mac, and I'm using it for two weeks (December 30th, 2026 to January 13th, 2027) before adding features. Phone access is optional and not set up yet. See [Roadmap](#roadmap).
 
 ---
 
