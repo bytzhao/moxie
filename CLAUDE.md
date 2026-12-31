@@ -1,6 +1,6 @@
 # Moxie CLAUDE.md
 
-**Product phase:** 1 (PoC prototype) | **PRD:** [docs/PRD_0.3.md](docs/PRD_0.3.md) | **Updated:** December 30th, 2026
+**Product phase:** 1 (PoC prototype) | **PRD:** [docs/PRD_0.3.md](docs/PRD_0.3.md) | **Updated:** December 31st, 2026
 
 ## I. Project
 Moxie is a Mandarin decoding-fluency trainer for one user (me). Claude writes a short passage from words I know plus a few "frontier" words, I type the pinyin with tone numbers, and the grade updates my vocabulary profile, which shapes the next passage. Phase 1 covers decoding (characters → pinyin) only, not comprehension.
@@ -27,6 +27,13 @@ The PRD is the source of truth for behavior. Read the relevant section before ch
 - deploying, or merging a branch into main
 
 ## III. Making Changes Reviewable
+**Before editing:** whenever I propose a change, first show me a quick synopsis at the module level, as one or two tables, based on reading the current files:
+- **Current state:** one row per file involved: what it does now, what goes in and out, and which modules it connects to.
+- **Rewiring:** one row per file to add, change or remove: what changes in it, and how its connections to other modules change.
+
+The two can be one table when the change is small. Keep cells short and in plain language, with no code. The synopsis is for my understanding, not an approval step: carry on after showing it unless the "ask me first" list applies.
+
+**Making and reporting changes:**
 - Make small commits, one logical change each, following [CONTRIBUTING.md](CONTRIBUTING.md).
 - Commit small changes directly to main and push them, without asking, once the CI checks pass locally. Use a branch only for substantial changes to the repository. The "ask me first" list applies either way.
 - For each meaningful change, summarize briefly: what it does, which modules it touches, how data flows through it, and anything uncertain.
