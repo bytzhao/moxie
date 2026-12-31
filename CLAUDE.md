@@ -24,6 +24,7 @@ The PRD is the source of truth for behavior. Read the relevant section before ch
 - changing the DB schema in a way that loses data
 - adding a major dependency, or a feature I didn't ask for
 - anything that costs money (passage generation budget: PRD §XV)
+- committing or pushing (see §III)
 - deploying, or merging a branch into main
 
 ## III. Making Changes Reviewable
@@ -31,11 +32,12 @@ The PRD is the source of truth for behavior. Read the relevant section before ch
 - **Current state:** one row per file involved: what it does now, what goes in and out, and which modules it connects to.
 - **Rewiring:** one row per file to add, change or remove: what changes in it, and how its connections to other modules change.
 
-The two can be one table when the change is small. Keep cells short and in plain language, with no code. The synopsis is for my understanding, not an approval step: carry on after showing it unless the "ask me first" list applies.
+The two can be one table when the change is small. Keep cells short and in plain language, with no code. Then stop and wait for my OK before editing any files.
 
 **Making and reporting changes:**
 - Make small commits, one logical change each, following [CONTRIBUTING.md](CONTRIBUTING.md).
-- Commit small changes directly to main and push them, without asking, once the CI checks pass locally. Use a branch only for substantial changes to the repository. The "ask me first" list applies either way.
+- Never commit or push without my permission. When the edits are finished and the CI checks pass locally, leave them uncommitted, tell me what changed, and ask to commit and push. This gives me a chance to look through the changes first.
+- Once I approve, small changes go directly to main. Use a branch only for substantial changes to the repository.
 - For each meaningful change, summarize briefly: what it does, which modules it touches, how data flows through it, and anything uncertain.
 - For logic changes, also show 2–4 concrete input → output examples in plain language. Claude writes both the code and its tests, so passing tests alone don't prove the behavior is right.
 - If docs and code disagree, tell me. Don't quietly pick one.
