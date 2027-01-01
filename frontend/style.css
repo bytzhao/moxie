@@ -96,12 +96,12 @@ textarea {
 .submit-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 #count { font-variant-numeric: tabular-nums; }
 
-/* results: one column per character, a gap between words */
-.graded { display: flex; flex-wrap: wrap; gap: 1.1rem 0.9rem; margin: 1rem 0; }
-.word { display: flex; gap: 0.3rem; }
+/* results: one column per character, tight within a word, a clear gap between words */
+.graded { display: flex; flex-wrap: wrap; gap: 1.1rem 1.5rem; margin: 1rem 0; }
+.word { display: flex; gap: 0.1rem; }
 .char { text-align: center; font: 0.85rem/1.5 ui-monospace, Menlo, monospace; }
 .char .hanzi { display: block; font: 1.6rem/1.4 var(--hanzi); }
-.char .typed, .char .key { display: block; padding: 0 0.2rem; }
+.char .typed, .char .key { display: block; padding: 0 0.05rem; }
 .correct .typed { color: var(--correct); }
 .missed .typed { color: var(--missed); font-weight: 700; text-decoration: underline; }
 .typed, .key { min-height: 1.5em; }
