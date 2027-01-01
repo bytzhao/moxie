@@ -59,6 +59,6 @@ Keep the current stack; switching would only slow things down.
 ## V. Current Phase
 Using the first usable version: generate passage → type pinyin → submit → see results → vocab profile updates.
 - **Done:** the whole loop is on `main` and installed on my Mac, which is where I mainly use it.
-- **Now:** the two-week usage period, December 30th, 2026 to January 13th, 2027. No new features until it ends; bug fixes are fine.
+- **Now:** the two-week usage period, December 30th, 2026 to January 13th, 2027. Mainly to test usability, and make UI changes. Small feature changes are acceptable, but should remain minimal.
 - **Optional:** phone access through Tailscale (roadmap §5).
 - **Deferred:** live caret and keystroke color-coding. The first UI is plain and clean.
