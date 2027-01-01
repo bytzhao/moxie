@@ -10,7 +10,7 @@
 <main>
   <h1>Results</h1>
   <p id="score"></p>
-  <p class="muted">Under each character: what you typed, then the answer.</p>
+  <p class="muted">Above each character: what you typed. Below it: the correct pinyin, if you missed it.</p>
   <div id="graded" class="graded"></div>
 
   <section id="mistakes" hidden>
@@ -56,8 +56,9 @@
         const column = element("div", `char ${error === 0 ? "correct" : "missed"}`);
         const hanzi = element("span", "hanzi", char);
         hanzi.lang = "zh-Hans";
-        column.append(hanzi, element("span", "typed", typed),
-                      element("span", "key", unit.pinyin[i]));
+        // the key line stays empty when correct, so every row keeps the same height
+        column.append(element("span", "typed", typed), hanzi,
+                      element("span", "key", error === 0 ? "" : unit.pinyin[i]));
         word.append(column);
 
         if (error !== 0) {

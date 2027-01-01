@@ -104,7 +104,7 @@ textarea {
 .char .typed, .char .key { display: block; padding: 0 0.2rem; }
 .correct .typed { color: var(--correct); }
 .missed .typed { color: var(--missed); font-weight: 700; text-decoration: underline; }
-.key { color: var(--muted); }
+.key { min-height: 1.5em; }
 .missed .key {
   border-radius: 3px;
   background: var(--answer-bg);

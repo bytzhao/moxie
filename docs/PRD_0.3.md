@@ -72,6 +72,7 @@
     - FPG pipeline settled after the 20-passage experiment (Sections VIII.C, XIV, XIX.7): passages are segmented with known words first, ambiguous readings are resolved in one blind request, and an invalid passage is replaced by one fresh attempt instead of being edited.
     - `passages` gains a `passage_text` column, since the answer key can't rebuild the passage with its punctuation.
     - no other grading, CSM, word-selection or schema rules changed.
+- January 1st, 2027: the Results Page (Section VI.3) shows the correct pinyin only for missed characters, instead of the full answer key. The user's pinyin now sits above each character, and the correct pinyin below it.
 
 ## I. Content & Objectives
 Broadly, the purpose of Moxie is two-fold:
@@ -135,7 +136,7 @@ Moxie 1.0 carries three screens the user interacts with, listed below:
     - The passage is rendered with no spaces as appropriate and consistent with conventional Mandarin texts
     - The ULS is automatically generated when the user presses "Submit"
 3. **Results Page:** informs user of PRS correctness following backend answer key analysis and CSM-facilitated AVD updates through color-coded character-by-character comparisons and a passage summary enumerating words tested and all promotions/demotions.
-    - Both the PRS and the answer key string will be shown, this time with spaces between vocab units. In this phase of development, the user's missed characters will simply be color-coded red while the correct characters are color-coded green. In the answer key, the corresponding, correct pinyins for each of the missed characters are highlighted in a third color (TBD), so the user can visually parse the text easily and remedy the errors.
+    - The passage is shown with spaces between vocab units and the user's pinyin above each character: green where correct, red where missed. The correct pinyin appears below a character only if it was missed, highlighted in a third color, so the user can visually parse the text easily and remedy the errors. Characters the user got right have nothing below them.
     - An "Exit" button automaticlaly takes the user back to the FPG Initialization Page again, ending the session and mirroring the backend logic of the loop automaton.
 
 The following pages are relevant and helpful, but de-prioritized:
