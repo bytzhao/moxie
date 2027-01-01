@@ -74,7 +74,8 @@
         textEnd = start + unit.chars.length;
       }
       unit.chars.forEach((char, i) => {
-        const typed = grade.user_pinyin[position++];
+        const typed = toneMarks(grade.user_pinyin[position++]);
+        const key = toneMarks(unit.pinyin[i]);
         const error = unit.error_type[i];
         if (error === 0) correct++;
 
@@ -83,13 +84,13 @@
         hanzi.lang = "zh-Hans";
         // the key line stays empty when correct, so every row keeps the same height
         column.append(element("span", "typed", typed), hanzi,
-                      element("span", "key", error === 0 ? "" : unit.pinyin[i]));
+                      element("span", "key", error === 0 ? "" : key));
         word.append(column);
 
         if (error !== 0) {
           const item = element("li");
           item.append(element("span", "zh", char),
-                      ` ${unit.pinyin[i]}, you typed ${typed}: ${ERRORS[error]}`);
+                      ` ${key}, you typed ${typed}: ${ERRORS[error]}`);
           mistakes.append(item);
         }
       });

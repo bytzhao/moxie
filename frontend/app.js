@@ -36,3 +36,18 @@ function element(tag, className, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
+
+// "hao3" -> "hǎo", for display only. Returns the input unchanged if it can't carry a
+// mark: a skip, a number that isn't a tone, or no vowel.
+function toneMarks(syllable) {
+  const [, typed, tone] = syllable.match(/^(.+)([0-4])$/) ?? [];
+  if (!typed) return syllable;
+  const letters = typed.replace(/^([nl])v/, "$1ü");  // the server stores a typed ü as v
+  if (letters === "r") return letters;  // 儿 as r0
+  // the mark goes on a or e, else the o of ou, else the last vowel
+  const at = [/[ae]/, /ou/, /[iouü](?!.*[iouü])/]
+    .map((rule) => letters.search(rule)).find((index) => index >= 0);
+  if (at === undefined) return syllable;
+  const mark = ["", "\u0304", "\u0301", "\u030c", "\u0300"][tone];
+  return (letters.slice(0, at + 1) + mark + letters.slice(at + 1)).normalize("NFC");
+}
