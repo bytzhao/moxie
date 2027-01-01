@@ -40,14 +40,39 @@
     location.replace("index.html");
   }
 
-  function show({ grade }) {
+  // The graded units have no punctuation, so it comes from the passage text: the marks
+  // between two units, split into those closing the last one and those opening the next.
+  function splitMarks(marks) {
+    const [, closing, opening] = marks.match(/^(.*?)([“‘（《〈「『【]*)$/s);
+    return [closing.trim(), opening];
+  }
+
+  function addMarks(word, marks) {
+    if (!marks) return;
+    const column = element("div", "char");
+    const hanzi = element("span", "hanzi", marks);
+    hanzi.lang = "zh-Hans";
+    column.append(element("span", "typed"), hanzi);
+    word.append(column);
+  }
+
+  function show({ grade, text = "" }) {
     const graded = document.getElementById("graded");
     const mistakes = document.getElementById("mistake-list");
     let position = 0;
     let correct = 0;
+    let textEnd = 0;  // how far into the passage text the units so far reach
+    let previous = null;
 
     for (const unit of grade.vocab_error_list) {
       const word = element("div", "word");
+      const start = text.indexOf(unit.chars.join(""), textEnd);
+      if (start >= 0) {
+        const [closing, opening] = splitMarks(text.slice(textEnd, start));
+        addMarks(previous ?? word, closing);
+        addMarks(word, opening);
+        textEnd = start + unit.chars.length;
+      }
       unit.chars.forEach((char, i) => {
         const typed = grade.user_pinyin[position++];
         const error = unit.error_type[i];
@@ -69,7 +94,9 @@
         }
       });
       graded.append(word);
+      previous = word;
     }
+    if (previous) addMarks(previous, text.slice(textEnd).trim());
 
     document.getElementById("score").textContent =
       `${correct} of ${position} characters correct`;

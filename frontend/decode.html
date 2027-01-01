@@ -80,7 +80,7 @@
         passage_id: passage.passage_id,
         user_passage: answer.value,
       });
-      store.set("result", { grade });
+      store.set("result", { grade, text: passage.rendered_text });
       store.remove("passage");
       store.remove("draft");
       location.replace("results.html");

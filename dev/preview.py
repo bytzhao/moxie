@@ -109,7 +109,7 @@ def decode(sample: Sample, draft: str = "", **overrides) -> tuple[str, dict]:
 
 def results(sample: Sample, typed: str, changes: bool = True) -> tuple[str, dict]:
     grade = jsonable_encoder(grade_sample(sample, typed, changes))
-    return "results.html", {"result": {"grade": grade}}
+    return "results.html", {"result": {"grade": grade, "text": sample.text}}
 
 
 def every_nth_wrong(sample: Sample, n: int) -> str:
