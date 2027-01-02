@@ -131,7 +131,7 @@ To run it in the background on a Mac and reach it from a phone, see [docs/DEPLOY
 - [x] Deployment for personal use
 - [ ] **Now:** two weeks of real use (December 30th, 2026 to January 13th, 2027)
 
-No new features until those two weeks are over. A live typing cursor and other extras are deferred.
+Only UI changes and small features until those two weeks are over. Larger extras are deferred.
 
 Detailed task breakdown: [docs/ROADMAP.md](docs/ROADMAP.md).
 

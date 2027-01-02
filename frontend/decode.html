@@ -41,33 +41,80 @@
   const answer = document.getElementById("answer");
   const button = document.getElementById("submit");
   const status = document.getElementById("status");
+  const chars = passage ? showPassage() : [];  // one element per character to type
 
   if (passage) {
-    document.getElementById("passage").textContent = passage.rendered_text;
     answer.value = store.get("draft") ?? "";
 
     const hints = Object.entries(passage.new_word_hints);
     document.getElementById("hints").hidden = hints.length === 0;
     for (const [word, pinyin] of hints) {
       const item = element("li");
-      item.append(element("span", "zh", word), ` ${pinyin}`);
+      const marked = pinyin.toLowerCase().match(/.*?\d/g).map(toneMarks).join(" ");
+      item.append(element("span", "zh new", word), ` ${marked}`);
       document.getElementById("hint-list").append(item);
     }
   }
 
-  // Finished syllables so far: each ends with a tone digit, or is a - skip. The server
-  // makes the final check, so this only informs and never blocks Submit.
+  // Every character gets its own element. So does punctuation, but it isn't in the
+  // returned list, so the cursor skips it.
+  function showPassage() {
+    const box = document.getElementById("passage");
+    const isNew = new Set(passage.new_char_positions);
+    const found = [];
+    for (const char of passage.rendered_text) {
+      if (/\p{Script=Han}/u.test(char)) {
+        const node = element("span", isNew.has(found.length) ? "new" : "", char);
+        found.push(node);
+        box.append(node);
+      } else {
+        const mark = element("span", "mark", char);
+        mark.dataset.after = found.length;  // colored in along with the character before it
+        box.append(mark);
+      }
+    }
+    return found;
+  }
+
+  // Each finished syllable ends with a tone digit, or is a - skip.
+  const finished = (text) => (text.match(/[0-9-]/g) ?? []).length;
+
+  // Shows position only, never whether an answer is right. The cursor follows the one in
+  // the text box, so going back to fix a syllable points at its character.
+  function showProgress() {
+    const typed = finished(answer.value);
+    const current = finished(answer.value.slice(0, answer.selectionStart));
+    chars.forEach((node, i) => {
+      node.classList.toggle("done", i < typed);
+      node.classList.toggle("current", i === current);
+    });
+    for (const mark of document.querySelectorAll("#passage .mark")) {
+      mark.classList.toggle("done", typed > 0 && typed >= mark.dataset.after);
+    }
+    // a long passage scrolls inside its box, keeping the current line in the middle
+    const box = document.getElementById("passage");
+    const node = chars[current] ?? chars.at(-1);
+    box.scrollTop = node.offsetTop - (box.clientHeight - node.offsetHeight) / 2;
+  }
+
+  // The server makes the final check, so this only informs and never blocks Submit.
   function showCount() {
-    const typed = (answer.value.match(/[0-9-]/g) ?? []).length;
+    const typed = finished(answer.value);
     const count = document.getElementById("count");
     count.textContent = `${typed} / ${passage.char_count} syllables`;
     count.className = typed > passage.char_count ? "error" : "muted";
   }
-  if (passage) showCount();
+  if (passage) {
+    answer.setSelectionRange(answer.value.length, answer.value.length);
+    showCount();
+    showProgress();
+    document.addEventListener("selectionchange", showProgress);
+  }
 
   answer.addEventListener("input", () => {
     store.set("draft", answer.value);
     showCount();
+    showProgress();
   });
 
   form.addEventListener("submit", async (event) => {

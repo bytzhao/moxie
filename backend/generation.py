@@ -126,6 +126,8 @@ class GeneratedPassage:
     rendered_text: str
     char_count: int
     new_word_hints: dict[str, str]
+    # which characters belong to new words, counting from 0 and skipping punctuation
+    new_char_positions: list[int]
 
 
 def fpg_orchestrator(
@@ -173,13 +175,16 @@ def fpg_orchestrator(
     # 3) Save & Package
     passage_id = save_passage(user_id, text, vocab_ids, s_maker)
     words = frontier | known
+    # the vocab ID behind each character, in passage order
+    char_ids = [id for id in vocab_ids for _ in words[id].chars]
     return GeneratedPassage(
         passage_id=passage_id,
         rendered_text=text,
-        char_count=sum(len(words[id].chars) for id in vocab_ids),
+        char_count=len(char_ids),
         new_word_hints={
             words[id].chars: words[id].pinyin for id in vocab_ids if id in new_ids
         },
+        new_char_positions=[i for i, id in enumerate(char_ids) if id in new_ids],
     )
 
 

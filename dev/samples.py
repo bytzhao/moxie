@@ -39,6 +39,12 @@ class Sample:
         """The fully correct submission, one syllable per character."""
         return [syllable for unit in self.units() for syllable in unit.pinyin]
 
+    def new_positions(self) -> list[int]:
+        """Which characters belong to new words, skipping punctuation."""
+        words = [word for word in self.words.split() if word in HSK_VOCAB]
+        is_new = [word in self.new_words for word in words for _ in word]
+        return [i for i, new in enumerate(is_new) if new]
+
     def hints(self) -> dict[str, str]:
         return {word: pinyin_of(word) for word in self.new_words}
 

@@ -74,6 +74,7 @@ def as_passage(sample: Sample) -> GeneratedPassage:
         rendered_text=sample.text,
         char_count=len(sample.answer()),
         new_word_hints=sample.hints(),
+        new_char_positions=sample.new_positions(),
     )
 
 

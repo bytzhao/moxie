@@ -25,6 +25,7 @@
 - [x] `index.html`: length selector and Generate button
 - [x] `decode.html`: passage, text input, Submit
 - [x] `results.html`: color-coded answer vs. key, promotions and demotions
+- [x] live cursor, typing progress and new-word highlights on `decode.html` (added during the usage period)
 
 ### 4. Fix before real use
 - [x] umlaut: `v` and `ü` are both correct, `u` is a slight error (PRD §X)
@@ -68,7 +69,6 @@ Then: **no new features until it has been used for two weeks.** The clock starte
 Nothing here starts before the two-week usage period ends.
 
 **UI**
-- live caret and keystroke color-coding (PRD Decision Log §2)
 - blocking Submit until the length is right (the live syllable count only informs)
 - dashboard, usage history, open vocabulary page (`GET /api/vocab`)
 

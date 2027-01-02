@@ -73,6 +73,9 @@
     - `passages` gains a `passage_text` column, since the answer key can't rebuild the passage with its punctuation.
     - no other grading, CSM, word-selection or schema rules changed.
 - January 1st, 2027: the Results Page (Section VI.3) shows the correct pinyin only for missed characters, instead of the full answer key. The user's pinyin now sits above each character, and the correct pinyin below it. The page also shows the passage's punctuation, and tone marks instead of tone numbers.
+- January 2nd, 2027: built the live cursor on the Decoding Page (Sections IV.3, VI.2, XIX.2), which had been deferred:
+    - a tone digit or `-` moves the cursor to the next character. A space no longer does, since grading ignores spaces.
+    - new words are highlighted in the passage, and their hints use tone marks. `POST /api/fpg` also returns `new_char_positions` (Section XIII).
 
 ## I. Content & Objectives
 Broadly, the purpose of Moxie is two-fold:
@@ -113,7 +116,7 @@ The following functionality are *included* in this phase of development, enumera
     - **Tone Marks:** denoted 1-4 by convention with 0 representing the static tone, appended to the end of each character's pinyin.
     - **Segmentation Answer Keys:** in the interest of full flexibility, answer keys are stored using a custom segmentation algorithm.
 3. 
-    **Real-Time Input Tracking (deferred past the first usable version, December 30th, 2026):** As the user types decodes the prompt, their progress per individual character is tracked via a dynamic caret that responds to individual tone mark inputs (valid numbers 1 through 4 and 0 reserved for the static tone), and a color coding mechanism that advances through characters you have completed decoding.
+    **Real-Time Input Tracking (built January 2nd, 2027):** As the user types decodes the prompt, their progress per individual character is tracked via a dynamic caret that responds to individual tone mark inputs (valid numbers 1 through 4 and 0 reserved for the static tone) and to `-` skips, and a color coding mechanism that advances through characters you have completed decoding.
 
 The following functionality are *not included* in this phase of development, enumerated here:
 1. **Tone mark flexibility:** PoC will prioritize *mandatory* inclusion of tone marks for each character in the user's response. Later phases may implement a togglable setting for tone marks; for example, (1) all characters, (2) none, and (3) only frontier words above a certain CSM designated tier.  
@@ -132,8 +135,11 @@ The heart of Moxie is a loop automaton that tracks and updates the user's litera
 ## VI. User Interaction Specification
 Moxie 1.0 carries three screens the user interacts with, listed below:
 1. **FPG Initialization Page:** app's designated landing page. The user inputs a desired passage length and pushes a "Generate" button that initializes FPG.
-2. **Decoding Page:** facilitates user's interaction with the frontier passage. Real-time input tracking is built in (*deferred; the first usable version has a plain text input*). User inputs their PRS and pushes a "Submit" button for evaluation.
+2. **Decoding Page:** facilitates user's interaction with the frontier passage. Real-time input tracking is built in. User inputs their PRS and pushes a "Submit" button for evaluation.
     - The passage is rendered with no spaces as appropriate and consistent with conventional Mandarin texts
+    - The passage starts out silver, and each character turns black once its pinyin is finished (a tone digit or `-`). The next character is boxed with a blinking cursor, which skips punctuation. Moving back in the text box moves the cursor to the matching character. Nothing shows whether an answer is right.
+    - New words are highlighted in the passage and listed below it with their pinyin in tone marks. The user still types tone numbers.
+    - A long passage scrolls inside its own box to keep the cursor in view
     - The ULS is automatically generated when the user presses "Submit"
 3. **Results Page:** informs user of PRS correctness following backend answer key analysis and CSM-facilitated AVD updates through color-coded character-by-character comparisons and a passage summary enumerating words tested and all promotions/demotions.
     - The passage is shown with its punctuation and with spaces between vocab units, and the user's pinyin above each character: green where correct, red where missed. The correct pinyin appears below a character only if it was missed, highlighted in a third color, so the user can visually parse the text easily and remedy the errors. Characters the user got right have nothing below them. All pinyin on this page is shown with tone marks (`hǎo`) instead of tone numbers (`hao3`), including what the user typed; a syllable that can't carry a mark is shown as typed. This is display only: input and grading still use numbers.
@@ -328,7 +334,7 @@ Both checks come out of the same pass at no extra cost, so failures are **collec
 
 IMPORTANT: When the user interacts with the prompt, all punctuation and spaces on nonbearing on the real-time tracking mechanism. When the answer is submitted, all except the characters and pinyin are trimmed such that the text is in the same format as the answer key. The user's text is then parsed character-by-character alongside the answer key and the grading is done. Ultimate CSM promotions and demotions are applied on each *unit* that contains a character with flagged errors.
 
-Immediately following the attempted submission of the user, the length of the pinyin text is immediately evaluated using the real-time tracking mechanism (*deferred; until then the server's length check in `POST /api/grade` does this*) to ensure that an answer for all characters present have been accounted for. If the user has failed to reach the number of characters defined or has typed more than there are in the passage, a brief error will flash and the passage will not be submitted. It may be possible to conduct this screen of analysis entirely in the frontend, before the POST request is even sent through. The decoding page shows a live count of finished syllables against the passage length (`92 / 94`), but it only informs: the server makes the check.
+Immediately following the attempted submission of the user, the length of the pinyin text is immediately evaluated by the server's length check in `POST /api/grade` to ensure that an answer for all characters present have been accounted for. If the user has failed to reach the number of characters defined or has typed more than there are in the passage, a brief error will flash and the passage will not be submitted. It may be possible to conduct this screen of analysis entirely in the frontend, before the POST request is even sent through. The decoding page shows a live count of finished syllables against the passage length (`92 / 94`), but it only informs: the server makes the check.
 
 (*Note: in the future, it will be prudent to include a UI feature that ensures the "Submit" button is not even activated until the user has finished decoding the entire passage. Likewise, a stopper that inhibits displaying any of the user's text on the screen after all characters have been accounted for, as well as a fun Mac "rejection sound effect", can be considered.*)
 
@@ -403,8 +409,9 @@ The Adaptive Vocabulary Database (AVD) is sourced from the 11,000 word long HSK 
 The application needs four primary API endpoints that facilitate the user's interaction with the backend:
 1. **FPG Loop:** `POST /api/fpg` (body: passage_length)
     - upon user prompting, runs frontier vocab selection, calls + validates Claude, builds answer key
-    - returns {passage_id, rendered_text, char_count, new_word_hints}
+    - returns {passage_id, rendered_text, char_count, new_word_hints, new_char_positions}
         - `new_word_hints` maps each new word that appears in the passage to its resolved pinyin (Section VIII); it is empty when no new words appear
+        - `new_char_positions` lists which characters belong to those new words, counting from 0 and skipping punctuation, so the page can highlight them without guessing at word boundaries
     - answer key stays server-side, waiting for grading (new-word hints are the one scoped exception)
 2. **Grading & Feedback Loop:** `POST /api/grade` (body: passage_id & user_pinyin)
     - prior to the start of the grading mechanism, a quick scan for length correctness is applied; a failure there 
@@ -477,7 +484,7 @@ The cost for tokens is quite negligible. Therefore, we optimize constraint adher
 
 **Two-week usage period:** no new features. The kill criterion in Section III is evaluated at the end.
 
-**Deferred (formerly Milestone #2):** keyboard tracking UI (live caret, keystroke color-coding) and further UI polish. The basic results page moved into Milestone #1.
+**Formerly Milestone #2:** the keyboard tracking UI (live caret, keystroke color-coding) was deferred past the first usable version and built on January 2nd, 2027. Further UI polish is still deferred. The basic results page moved into Milestone #1.
 
 
 ## XVII. Work Split & Open Design Questions
@@ -498,8 +505,6 @@ Other than the questions a reader of this document might have about the function
 
 
 ## XVIII. Deferred Functionality Backlog
-**Real-Time Input Tracking:** live caret and keystroke color-coding (Section IV.3), deferred past the first usable version.
-
 **Comprehension Tier:** important, but not as crucial as decoding.
 - **Translation Module:** hence, this is also delayed for similar reasons.
 - **Tap-to-define:** this too.
@@ -534,8 +539,8 @@ Each entry records what was decided, why, and what evidence would justify reopen
 2. **Interaction design:**
     - ***The cursor is driven by user intent, never by the answer key.*** Counting letters against key length leaks the answer, jumps on mistype. Terminator instead: user says "done," UI obeys, right or wrong.
         - **Revisit if:** never, without a stated reason.
-    - ***Terminator is a space or a tone digit (1–5), runs collapsed.*** Covers both word-chunked (`xi3huan1`) and character-spaced (`xi huan`) input; tone becomes an orthogonal grading dial, not structural.
-        - **Revisit if:** accepting both proves ambiguous in an unforeseen case.
+    - ***Terminator is a tone digit (0–4) or a `-` skip.*** The same rule grading uses to split a submission, so the cursor and the grade can't disagree about which character a syllable belongs to. Spaces are ignored. *(Revised January 2nd, 2027: previously a space or a tone digit 1–5.)*
+        - **Revisit if:** tone numbers become optional, since toneless input (`xi huan`) would need the space.
     - ***Tone marks mandatory in phase 1.*** Punishing for most learners, near-free for a heritage speaker — the strong half. Enables word-chunking, richer signal; avoids a later migration. Neutral is `0`.
         - **Revisit if:** tone entry dominates error volume, obscuring the decoding signal.
     - ***No real-time correctness feedback.*** Live marking turns retrieval into copying. Cursor shows position only; reveal at submit.
@@ -621,7 +626,7 @@ Each entry records what was decided, why, and what evidence would justify reopen
         - **Revisit if:** real use turns up wrong readings in the answer key.
     - ***A failed passage is regenerated once from scratch, not edited.*** With known-word segmentation no trial passage would have failed, so a conversation-based edit loop isn't worth its complexity.
         - **Revisit if:** the server log shows retries on more than about 1 in 10 passages.
-    - ***First usable version has a plain UI; live caret and keystroke color-coding are deferred.*** The loop works without them. The cursor decisions in entry 2 still apply when the caret is built.
+    - ***First usable version has a plain UI; live caret and keystroke color-coding are deferred.*** The loop works without them. The cursor decisions in entry 2 still apply when the caret is built. *(Built January 2nd, 2027, to make it easier to keep my place in the passage.)*
         - **Revisit if:** the two-week usage period shows that losing my place in the passage makes the app hard to use.
     - ***No new features until two weeks of use after the first usable version ships.*** The retention kill criterion (Section III) should be tested on the basic loop before more is built on it.
         - **Revisit if:** a bug or missing piece blocks the core loop. Fixing that is not a new feature.

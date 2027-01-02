@@ -96,6 +96,7 @@ def test_valid_passage_is_saved(s_maker, fake_claude):
         rendered_text="我很长，学生！猫",
         char_count=6,
         new_word_hints={"猫": "mao1"},
+        new_char_positions=[5],
     )
     assert saved(s_maker) == [
         ("1,2,3,5,6", "我很长，学生！猫", PassageState.SENT_TO_USER)
